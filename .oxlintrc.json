@@ -1,0 +1,40 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "promise", "vitest", "jsx-a11y"],
+  "categories": { "correctness": "error", "suspicious": "error", "perf": "error" },
+  "options": { "typeAware": true, "denyWarnings": true, "reportUnusedDisableDirectives": "error" },
+  "ignorePatterns": ["worker-configuration.d.ts"],
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "eslint/eqeqeq": "error",
+    "import/no-cycle": "error",
+    // Steps that depend on each other run one after another on purpose.
+    "eslint/no-await-in-loop": "off",
+    // Database rows and parsed files have no type of their own. The queries next to them say what they hold.
+    "typescript/no-unsafe-type-assertion": "off",
+    // "fc.string()" is how fast-check documents itself.
+    "import/no-named-as-default-member": "off",
+    "import/no-named-as-default": "off",
+    "typescript/no-unsafe-class-instance-assignment": "off",
+    "unicorn/consistent-function-scoping": "off",
+    "jsx-a11y/prefer-tag-over-role": "off",
+    "vitest/valid-expect": ["error", { "maxArgs": 2 }],
+    "vitest/no-conditional-expect": "off",
+    "vitest/expect-expect": "off"
+  },
+  "overrides": [
+    {
+      // Links must keep working whatever happens to the admin pages, so nothing on their path may import those.
+      "files": ["src/redirect/**", "src/clicks/**", "src/links/**", "src/settings.ts", "src/usage.ts", "src/health.ts"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": ["**/admin/**", "**/auth/**", "**/qr/**", "**/backup/**", "hono", "hono/*", "jose", "qr", "zod"]
+          }
+        ]
+      }
+    }
+  ]
+}

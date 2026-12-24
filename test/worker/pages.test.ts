@@ -1,0 +1,540 @@
+import { env } from "cloudflare:workers";
+import { describe, expect, test } from "vitest";
+import { type NewChange, saveChanges } from "../../src/links/store.ts";
+import type { Values } from "../../src/links/values.ts";
+import { withFault } from "../support/faults.ts";
+import { Page } from "../support/page.ts";
+import { create, edit, open, row, setState } from "../support/site.ts";
+
+// Everything here goes through the pages: forms are read from the HTML, filled in and sent as they are.
+
+const states = async (): Promise<Record<string, string>> => {
+  const { results } = await env.DB.prepare("SELECT name, state FROM links").all<{ name: string; state: string }>();
+  return Object.fromEntries(results.map((link) => [link.name, link.state]));
+};
+
+/** Many links at once, saved directly because only the pages that show them matter. */
+async function many(names: string[], values: Partial<Values> = {}): Promise<void> {
+  const changes = names.map((name, index): NewChange => ({
+    linkId: crypto.randomUUID(),
+    changeId: crypto.randomUUID(),
+    previousId: null,
+    by: "me",
+    at: new Date(Date.UTC(2026, 11, 1, 0, index)),
+    values: { name, url: `https://example.com/${name}`, note: "", state: "active", pass: "utm", ...values },
+  }));
+  expect(await saveChanges(env.DB, changes)).toEqual({ ok: true });
+}
+
+describe("a new link", () => {
+  test("gets every value from the form", async () => {
+    const page = await (
+      await Page.open("/")
+    ).press("Create link", { url: "https://example.com/a?b=1&c=2", name: "arch", note: 'for "me" & you' });
+    expect(page.message()).toBe("Link created.");
+    expect(page.fields("Save changes").slice(2)).toEqual([
+      ["url", "https://example.com/a?b=1&c=2"],
+      ["name", "arch"],
+      ["note", 'for "me" & you'],
+    ]);
+    expect((await open("/arch")).headers.get("location")).toBe("https://example.com/a?b=1&c=2");
+  });
+
+  test("after a mistake only the mistake has to be corrected", async () => {
+    const refused = await (await Page.open("/")).press("Create link", { url: "mailto:a", name: "arch", note: "keep" });
+    expect([refused.status, refused.message()]).toEqual([400, expect.stringContaining("http:// or https://")]);
+    expect(Object.fromEntries(refused.fields("Create link"))).toMatchObject({
+      url: "mailto:a",
+      name: "arch",
+      note: "keep",
+    });
+    const page = await refused.press("Create link", { url: "example.com" });
+    expect(page.message()).toBe("Link created.");
+    expect(await row(page.path.slice("/links/".length, "/links/".length + 36))).toMatchObject({
+      name: "arch",
+      url: "https://example.com/",
+      note: "keep",
+    });
+  });
+});
+
+describe("the page of one link", () => {
+  test("every button does what it says", async () => {
+    const link = await create("arch");
+    let page = await Page.open(`/links/${link.id}`);
+    for (const [button, message, state, status] of [
+      ["Delete", "Link deleted.", "deleted", 404],
+      ["Bring back", "The link works again.", "active", 302],
+      ["Block as dangerous", "Link blocked.", "blocked", 410],
+      ["Unblock", "The link works again.", "active", 302],
+    ] as const) {
+      page = await page.press(button);
+      expect(page.message()).toContain(message);
+      expect((await row(link.id)).state).toBe(state);
+      expect((await open("/arch")).status).toBe(status);
+      expect(page.each("span", "badge")).toEqual(
+        state === "active" ? [] : [state === "deleted" ? "Deleted" : "Blocked"],
+      );
+    }
+  });
+
+  test("saving without a change keeps every value, and each field changes its own", async () => {
+    const link = await create("arch", "https://example.com/?a=1&b=2", { note: "line one\nline <two>" });
+    await edit(link, { pass_all: "on" });
+    const values = async () => {
+      const { name, url, note, pass, state } = await row(link.id);
+      return { name, url, note, pass, state };
+    };
+    const now = {
+      name: "arch",
+      url: "https://example.com/?a=1&b=2",
+      note: "line one\nline <two>",
+      pass: "all",
+      state: "active",
+    };
+    let page = await (await Page.open(`/links/${link.id}`)).press("Save changes");
+    expect(await values()).toEqual(now);
+    for (const [field, sent, saved] of [
+      ["name", "new", { name: "new" }],
+      ["url", "https://example.org/x", { url: "https://example.org/x" }],
+      ["note", "other", { note: "other" }],
+      ["pass_all", false, { pass: "utm" }],
+    ] as const) {
+      page = await page.press("Save changes", { [field]: sent });
+      expect(page.message()).toBe("Changes saved.");
+      Object.assign(now, saved);
+      expect(await values()).toEqual(now);
+    }
+  });
+
+  test("a refused edit keeps everything that was typed", async () => {
+    await create("taken");
+    const link = await create("arch");
+    const typed = { url: "https://example.com/typed", note: "typed", pass_all: true };
+    for (const [name, status] of [
+      ["bad!", 400],
+      ["taken", 409],
+    ] as const) {
+      const page = await (await Page.open(`/links/${link.id}`)).press("Save changes", { ...typed, name });
+      expect(page.status).toBe(status);
+      const { previous_id: _, change_id: __, ...kept } = Object.fromEntries(page.fields("Save changes"));
+      expect(kept).toEqual({ url: typed.url, name, note: "typed", pass_all: "on" });
+      if (status === 409) await page.press("Save changes", { name: "good" });
+    }
+    expect(await row(link.id)).toMatchObject({ name: "good", url: typed.url, note: "typed", pass: "all" });
+  });
+
+  test("the history shows each change with its own values, the newest first", async () => {
+    const link = await create("one", "https://example.com/1", { note: "first" });
+    const at = (hour: number) => ({ world: { now: () => new Date(`2026-12-24T${hour}:30:00Z`) } });
+    await edit(
+      link,
+      { name: "two", url: "https://example.com/2", note: "", pass_all: "on" },
+      {
+        ...at(13),
+        email: "second.owner@example.com",
+      },
+    );
+    await setState(await row(link.id), "blocked", at(14));
+    const page = await Page.open(`/links/${link.id}`);
+    expect(page.rows("history")).toEqual([
+      ["24 Dec 2026, 14:30 owner@example.com", "/two", "https://example.com/2 Passes all “?…” values on", "Blocked"],
+      [
+        "24 Dec 2026, 13:30 second.owner@example.com",
+        "/two",
+        "https://example.com/2 Passes all “?…” values on",
+        "Active",
+      ],
+      ["24 Dec 2026, 12:00 owner@example.com", "/one", "https://example.com/1 first", "Active"],
+    ]);
+    expect(page.text).not.toContain("Only the last 100");
+  });
+
+  test("of a long history the newest hundred changes are shown", async () => {
+    const link = await create("arch");
+    const changes = Array.from({ length: 100 }, () => crypto.randomUUID());
+    await saveChanges(
+      env.DB,
+      changes.map((changeId, index) => ({
+        linkId: link.id,
+        changeId,
+        previousId: changes[index - 1] ?? link.change_id,
+        by: "me",
+        at: new Date("2026-12-24T12:00:00Z"),
+        values: { name: "arch", url: "https://example.com/", note: `note ${index}`, state: "active", pass: "utm" },
+      })),
+    );
+    const page = await Page.open(`/links/${link.id}`);
+    const notes = page.rows("history").map((cells) => cells[2]);
+    expect([notes.length, notes[0], notes.at(-1)]).toEqual([
+      100,
+      "https://example.com/ note 99",
+      "https://example.com/ note 0",
+    ]);
+    expect(page.text).toContain("Only the last 100");
+  });
+
+  test("offers one address per source, and the QR code opens the link", async () => {
+    let page = await (await Page.open("/sources")).press("Add source", { name: "youtube" });
+    page = await page.press("Add source", { name: "discord" });
+    const link = await create("arch");
+    page = await Page.open(`/links/${link.id}`);
+    expect(page.attribute("button", "data-copy")).toEqual([
+      "https://go.localhost/arch",
+      "https://go.localhost/arch?tag=discord",
+      "https://go.localhost/arch?tag=youtube",
+    ]);
+    expect(page.text).toContain("discord go.localhost/arch ?tag= discord".replaceAll(" ?tag= ", "?tag="));
+    // The logo comes first. It stands next to the name "Ginnel", so its description is empty.
+    expect(page.attribute("img", "alt")).toEqual(["", "QR code for https://go.localhost/arch"]);
+  });
+});
+
+describe("statistics", () => {
+  const add = (
+    id: string,
+    clicks: Partial<Record<"day" | "name" | "via" | "kind" | "source" | "country" | "device", string>>,
+    count: number,
+  ) => {
+    const all = {
+      day: "2026-12-24",
+      name: "arch",
+      via: "link",
+      kind: "person",
+      source: "",
+      country: "TW",
+      device: "phone",
+      ...clicks,
+    };
+    return env.DB.prepare("INSERT INTO clicks VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)")
+      .bind(id, all.day, all.name, all.via, all.kind, all.source, all.country, all.device, count)
+      .run();
+  };
+
+  // Every sum below is different within its table, so no number can stand in for another.
+  async function sample(): Promise<string> {
+    const { id } = await create("arch");
+    await add(id, { source: "youtube" }, 40);
+    await add(id, { via: "qr", name: "old", country: "JP", device: "desktop" }, 25);
+    await add(id, { day: "2026-12-20", source: "discord", country: "US" }, 20);
+    await add(id, { day: "2026-12-01", via: "qr", source: "youtube", country: "", device: "tablet" }, 15);
+    await add(id, { day: "2026-10-25" }, 9);
+    await add(id, { day: "2026-06-01" }, 4);
+    await add(id, { kind: "bot" }, 7);
+    await add(id, { kind: "preview" }, 5);
+    await add(id, { kind: "prefetch" }, 3);
+    return id;
+  }
+
+  test("every number on the page is the right one", async () => {
+    const page = await Page.open(`/links/${await sample()}`);
+    expect(page.current("Range")).toBe("28 days");
+    expect(page.text).toContain("100 clicks 3.6 a day on average 65 on the best day, 24 Dec 40 through the QR code");
+    expect(page.rows("Source")).toEqual([
+      ["youtube", "55 55%"],
+      ["No tag", "25 25%"],
+      ["discord", "20 20%"],
+    ]);
+    expect(page.rows("Country")).toEqual([
+      ["Taiwan", "40 40%"],
+      ["Japan", "25 25%"],
+      ["United States", "20 20%"],
+      ["Unknown", "15 15%"],
+    ]);
+    expect(page.rows("Device")).toEqual([
+      ["Phone", "60 60%"],
+      ["Desktop", "25 25%"],
+      ["Tablet", "15 15%"],
+    ]);
+    expect(page.rows("Opened through")).toEqual([
+      ["Short link", "60 60%"],
+      ["QR address", "40 40%"],
+    ]);
+    expect(page.rows("Name used")).toEqual([
+      ["/arch", "75 75%"],
+      ["/old", "25 25%"],
+    ]);
+    expect(page.text).toContain("Not included: Bots 7, Link previews 5, Loaded in advance by a browser 3.");
+  });
+
+  test("bars are as long as their share, and in the list as high as their day", async () => {
+    const id = await sample();
+    const page = await Page.open(`/links/${id}`);
+    const widths = page.attribute("rect", "width").filter((width) => /^\d+\.\d%$/.test(width));
+    expect(widths).toEqual([
+      "100.0%",
+      "45.5%",
+      "36.4%",
+      "100.0%",
+      "62.5%",
+      "50.0%",
+      "37.5%",
+      "100.0%",
+      "41.7%",
+      "25.0%",
+      "100.0%",
+      "66.7%",
+      "100.0%",
+      "33.3%",
+    ]);
+    // Days without a click are flat lines. The highest day fills the height, and 20 of 65 a third of it.
+    const bars = (await Page.open("/")).attribute("path", "d").find((shape) => shape.includes("27h8")) ?? "";
+    expect(bars.split("z").map((bar) => bar.split("a")[0])).toEqual([
+      "M0 27h8v1h-8",
+      "M10 27h8v1h-8",
+      "M20 28V23.4",
+      "M30 27h8v1h-8",
+      "M40 27h8v1h-8",
+      "M50 27h8v1h-8",
+      "M60 28V4.0",
+      "",
+    ]);
+  });
+
+  test("text in the chart stays inside it", async () => {
+    const page = await (await Page.open(`/links/${await sample()}`)).follow("28 days");
+    const anchors = page.attribute("text", "text-anchor");
+    expect([anchors[0], anchors[anchors.length >> 1], anchors.at(-1)]).toEqual(["start", "middle", "end"]);
+    expect([page.attribute("text", "x")[0], page.attribute("text", "x").at(-1)]).toEqual(["0.000%", "100.000%"]);
+    expect(page.each("text", "tick")).toEqual(["3 Dec", "10 Dec", "17 Dec", "24 Dec"]);
+  });
+
+  test("a link without visits says what will appear, and nothing about bots", async () => {
+    const page = await Page.open(`/links/${(await create("arch")).id}`);
+    expect(page.text).toContain("0 clicks Once people open the link");
+    expect(page.text).not.toContain("Not included");
+    expect(page.text).not.toContain("Old names");
+    expect(page.attribute("a", "href").filter((address) => address === "https://example.com/")).toHaveLength(1);
+    expect((await page.follow("Add your sources")).path).toBe("/sources");
+  });
+
+  test("each range counts its own days", async () => {
+    const id = await sample();
+    let page = await Page.open(`/links/${id}`);
+    for (const [range, total] of [
+      ["7 days", 85],
+      ["28 days", 100],
+      ["90 days", 109],
+      ["All time", 113],
+    ] as const) {
+      page = await page.follow(range);
+      expect(page.current("Range")).toBe(range);
+      expect(page.text).toContain(`Clicks 7 days 28 days 90 days All time ${total} clicks`);
+    }
+  });
+
+  test("the chart has one bar per day, as high as its number", async () => {
+    const page = await (await Page.open(`/links/${await sample()}`)).follow("7 days");
+    const days = [
+      ["24 Dec", "65"],
+      ["23 Dec", "0"],
+      ["22 Dec", "0"],
+      ["21 Dec", "0"],
+      ["20 Dec", "20"],
+      ["19 Dec", "0"],
+      ["18 Dec", "0"],
+    ];
+    expect(page.rows("Day")).toEqual(days);
+    expect(page.each("text", "tip")).toEqual(days.map((cells) => cells.join(": ")).toReversed());
+    expect(page.each("div", "scale")).toEqual(["80 40 0"]);
+    // The scale ends at 80 and the chart is 200 high.
+    expect(page.attribute("rect", "height").filter((height) => height.includes("."))).toEqual([
+      "0.0",
+      "0.0",
+      "50.0",
+      "0.0",
+      "0.0",
+      "0.0",
+      "162.5",
+    ]);
+  });
+
+  test("a long list is complete, and few clicks have no percentages", async () => {
+    const { id } = await create("arch");
+    for (let i = 1; i <= 10; i++) await add(id, { day: "2026-12-23", source: `s${i}` }, i === 10 ? 2 : 1);
+    const page = await Page.open(`/links/${id}`);
+    expect(page.rows("Source")).toEqual([
+      ["s10", "2"],
+      ...["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "s9"].map((source) => [source, "1"]),
+    ]);
+    expect(page.text).toContain("2 more");
+  });
+});
+
+describe("the list", () => {
+  test("offers the form for a new link, and explains an empty list", async () => {
+    const newButtons = (page: Page) => page.attribute("button", "popovertarget").length;
+    const nothing = await Page.open("/");
+    expect(nothing.text).toContain("No links yet");
+    // One in the heading, one below the text, and "Cancel".
+    expect(newButtons(nothing)).toBe(3);
+    expect((await Page.open("/?text=x")).text).toContain("No links match");
+    await create("arch");
+    const page = await Page.open("/?state=deleted");
+    expect(page.text).toContain("No deleted links");
+    expect(newButtons(page)).toBe(2);
+    const refused = await page.press("Create link", { url: "" });
+    expect([refused.status, newButtons(refused)]).toEqual([400, 0]);
+  });
+
+  test("a row shows the values of its own link", async () => {
+    await create("one", "https://www.example.com/1", { note: "first" });
+    await create("two", "http://example.org/2");
+    const page = await Page.open("/?sort=name");
+    expect(page.rows("links")).toEqual([
+      ["", "one example.com/1", "first", "24 Dec", "0"],
+      ["", "two example.org/2", "", "24 Dec", "0"],
+    ]);
+    expect(page.attribute("button", "data-copy")).toEqual(["https://go.localhost/one", "https://go.localhost/two"]);
+    expect(page.text).not.toContain("Page 1 of");
+    expect((await page.follow("two")).fields("Save changes")).toContainEqual(["url", "http://example.org/2"]);
+  });
+
+  test("searching stays in the open tab, keeps the order, and every count follows the search", async () => {
+    await many(["red-1", "red-2", "blue-1"]);
+    await many(["red-3", "blue-2", "blue-3"], { state: "blocked" });
+    await many(["red-4"], { state: "deleted" });
+    let page = await (await Page.open("/?sort=name")).follow("Blocked 3");
+    expect(page.fields("Search")).toEqual([
+      ["text", ""],
+      ["state", "blocked"],
+      ["sort", "name"],
+    ]);
+    page = await page.press("Search", { text: "blue" });
+    expect(page.current("Show links that are")).toBe("Blocked 2");
+    expect(page.rows("links").map((cells) => cells[1])).toEqual([
+      "blue-2 example.com/blue-2",
+      "blue-3 example.com/blue-3",
+    ]);
+    page = await page.press("Search", { text: "red", sort: "Newest" });
+    expect(page.fields("Search")).toEqual([
+      ["text", "red"],
+      ["state", "blocked"],
+      ["sort", "newest"],
+    ]);
+    for (const [tab, names] of [
+      ["Active 2", ["red-2", "red-1"]],
+      ["Deleted 1", ["red-4"]],
+      ["Blocked 1", ["red-3"]],
+    ] as const) {
+      page = await page.follow(tab);
+      expect(page.current("Show links that are")).toBe(tab);
+      expect(page.rows("links").map((cells) => cells[1]?.split(" ")[0])).toEqual(names);
+    }
+  });
+
+  test("a whole page of links can be changed at once, and each action does what it says", async () => {
+    const names = Array.from({ length: 50 }, (_, index) => `n${index}`);
+    await many(names);
+    let [tab, page] = ["Active 50", await Page.open("/")];
+    for (const [action, title, state] of [
+      ["Block", "Block 50 links", "blocked"],
+      ["Delete", "Delete 50 links", "deleted"],
+      ["Make active", "Make active 50 links", "active"],
+    ] as const) {
+      page = await page.press("Continue", { action, link: page.attribute("input", "value") });
+      expect(page.text).toContain(`${title}?`);
+      expect(page.text).toContain("and 45 more");
+      page = await page.press(title);
+      expect(page.message()).toBe("Done.");
+      expect(await states()).toEqual(Object.fromEntries(names.map((name) => [name, state])));
+      tab = `${state.charAt(0).toUpperCase()}${state.slice(1)} 50`;
+      expect(page.current("Show links that are")).toBe(tab);
+    }
+  });
+
+  test("only the selected links change", async () => {
+    await many(["one", "two", "three"]);
+    const page = await Page.open("/?sort=name");
+    const [, , two] = page
+      .fields("Continue", { link: page.attribute("input", "value") })
+      .filter(([name]) => name === "link");
+    await (await page.press("Continue", { action: "Delete", link: [two?.[1] ?? ""] })).press("Delete 1 link");
+    expect(await states()).toEqual({ one: "active", two: "deleted", three: "active" });
+  });
+
+  test("leads through all pages and back", async () => {
+    await many(Array.from({ length: 101 }, (_, index) => `n${String(index).padStart(3, "0")}`));
+    let page = await Page.open("/?sort=name");
+    const first = () => page.rows("links").map((cells) => cells[1]?.slice(0, 4))[0];
+    const seen = [first()];
+    for (const step of ["Next", "Next", "Previous"]) {
+      page = await page.follow(step);
+      seen.push(first());
+    }
+    expect(seen).toEqual(["n000", "n050", "n100", "n050"]);
+    expect(page.text).toContain("Page 2 of 3");
+  });
+});
+
+describe("sources and settings", () => {
+  test("a source is added and removed with the buttons on the page", async () => {
+    let page = await Page.open("/sources");
+    for (const name of ["youtube", "discord"]) page = await page.press("Add source", { name });
+    expect(page.message()).toBe("Source added.");
+    page = await page.press("Remove youtube");
+    expect(page.message()).toBe("Source removed. Its old numbers stay.");
+    const { results } = await env.DB.prepare("SELECT name FROM sources").all();
+    expect(results).toEqual([{ name: "discord" }]);
+  });
+
+  test("every setting is shown as it is saved, and saving one keeps the others", async () => {
+    const stored = async () => {
+      const { results } = await env.DB.prepare("SELECT key, value FROM settings WHERE key != 'schema'").all<{
+        key: string;
+        value: string;
+      }>();
+      return Object.fromEntries(results.map(({ key, value }) => [key, value]));
+    };
+    let page = await Page.open("/settings");
+    const now = await stored();
+    for (const [key, shown, value] of [
+      ["plan", "Workers Paid", "paid"],
+      ["statistics", ["off"], "off"],
+      ["time_zone", "Asia/Taipei", "Asia/Taipei"],
+      ["random_length", "9", "9"],
+      ["statistics", ["basic"], "basic"],
+      ["plan", "Free", "free"],
+    ] as const) {
+      page = await page.press("Save settings", { [key]: typeof shown === "string" ? shown : [...shown] });
+      expect(page.message()).toBe("Settings saved.");
+      now[key] = value;
+      expect(await stored()).toEqual(now);
+    }
+  });
+
+  test("the settings page tells how many requests there were and where the limits are", async () => {
+    await env.DB.prepare("INSERT INTO requests VALUES ('2026-12-23', 9), ('2026-12-24', 4350)").run();
+    const page = await Page.open("/settings");
+    expect(page.text).toContain("About 4,350 since midnight UTC");
+    expect(page.text).toContain("counted up to about 80,000 requests a day, and all links stop at 100,000");
+    expect(page.attribute("meter", "value")).toEqual(["4350"]);
+    expect((await page.press("Save settings", { plan: "Workers Paid" })).text).not.toContain("all links stop");
+  });
+});
+
+test("pages for visitors run nothing and cannot be framed", async () => {
+  for (const response of [await open("/never"), await open("/never", {}, { db: withFault(env.DB, "fails") })])
+    expect(Object.fromEntries(response.headers)).toMatchObject({
+      "content-security-policy":
+        "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+      "x-content-type-options": "nosniff",
+      "content-type": expect.stringMatching(/^text\/html; charset=utf-8$/i),
+    });
+});
+
+test("what a visitor reads fits what happened", async () => {
+  await setState(await create("gone"), "deleted");
+  await setState(await create("bad"), "blocked");
+  await create("arch");
+  const read = async (response: Response) => [response.status, (await Page.from(response, "")).each("h1", "")[0]];
+  const missing = [404, "This link does not exist"];
+  expect(await read(await open("/never"))).toEqual(missing);
+  expect(await read(await open("/gone"))).toEqual(missing);
+  expect(await read(await open("/bad"))).toEqual([410, "This link was blocked"]);
+  for (const fault of ["fails", "hangs"] as const)
+    expect(await read(await open("/arch", {}, { db: withFault(env.DB, fault, /FROM names/) }))).toEqual([
+      503,
+      "Try again in a moment",
+    ]);
+});

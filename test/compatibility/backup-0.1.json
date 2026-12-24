@@ -1,0 +1,163 @@
+{
+  "format": "ginnel-backup",
+  "version": 1,
+  "created_at": "2026-12-24T00:00:00.000Z",
+  "settings": {
+    "statistics": "basic",
+    "time_zone": "Asia/Taipei",
+    "random_length": "6"
+  },
+  "sources": ["discord"],
+  "changes": [
+    {
+      "link_id": "00000001-0000-4000-8000-000000000000",
+      "version": 1,
+      "id": "00000101-0000-4000-8000-000000000000",
+      "previous_id": null,
+      "name": "archbook",
+      "url": "https://example.com/draft",
+      "note": "",
+      "state": "active",
+      "pass": "utm",
+      "changed_by": "owner@example.com",
+      "changed_at": "2026-12-01T08:00:00.000Z"
+    },
+    {
+      "link_id": "00000001-0000-4000-8000-000000000000",
+      "version": 2,
+      "id": "00000102-0000-4000-8000-000000000000",
+      "previous_id": "00000101-0000-4000-8000-000000000000",
+      "name": "arch",
+      "url": "https://example.com/book",
+      "note": "Kapitel 1, 第一章, it's\nready",
+      "state": "active",
+      "pass": "utm",
+      "changed_by": "owner@example.com",
+      "changed_at": "2026-12-02T08:00:00.000Z"
+    },
+    {
+      "link_id": "00000002-0000-4000-8000-000000000000",
+      "version": 1,
+      "id": "00000201-0000-4000-8000-000000000000",
+      "previous_id": null,
+      "name": "docs/setup",
+      "url": "https://docs.example.com/a%20b?lang=en#top",
+      "note": "",
+      "state": "active",
+      "pass": "utm",
+      "changed_by": "owner@example.com",
+      "changed_at": "2026-12-01T08:00:00.000Z"
+    },
+    {
+      "link_id": "00000003-0000-4000-8000-000000000000",
+      "version": 1,
+      "id": "00000301-0000-4000-8000-000000000000",
+      "previous_id": null,
+      "name": "all",
+      "url": "https://example.com/all",
+      "note": "",
+      "state": "active",
+      "pass": "all",
+      "changed_by": "owner@example.com",
+      "changed_at": "2026-12-01T08:00:00.000Z"
+    },
+    {
+      "link_id": "00000004-0000-4000-8000-000000000000",
+      "version": 1,
+      "id": "00000401-0000-4000-8000-000000000000",
+      "previous_id": null,
+      "name": "gone",
+      "url": "https://example.com/",
+      "note": "",
+      "state": "active",
+      "pass": "utm",
+      "changed_by": "owner@example.com",
+      "changed_at": "2026-12-01T08:00:00.000Z"
+    },
+    {
+      "link_id": "00000004-0000-4000-8000-000000000000",
+      "version": 2,
+      "id": "00000402-0000-4000-8000-000000000000",
+      "previous_id": "00000401-0000-4000-8000-000000000000",
+      "name": "gone",
+      "url": "https://example.com/",
+      "note": "",
+      "state": "deleted",
+      "pass": "utm",
+      "changed_by": "owner@example.com",
+      "changed_at": "2026-12-02T08:00:00.000Z"
+    },
+    {
+      "link_id": "00000005-0000-4000-8000-000000000000",
+      "version": 1,
+      "id": "00000501-0000-4000-8000-000000000000",
+      "previous_id": null,
+      "name": "bad",
+      "url": "https://phish.example.net/",
+      "note": "",
+      "state": "active",
+      "pass": "utm",
+      "changed_by": "owner@example.com",
+      "changed_at": "2026-12-01T08:00:00.000Z"
+    },
+    {
+      "link_id": "00000005-0000-4000-8000-000000000000",
+      "version": 2,
+      "id": "00000502-0000-4000-8000-000000000000",
+      "previous_id": "00000501-0000-4000-8000-000000000000",
+      "name": "bad",
+      "url": "https://phish.example.net/",
+      "note": "",
+      "state": "blocked",
+      "pass": "utm",
+      "changed_by": "owner@example.com",
+      "changed_at": "2026-12-02T08:00:00.000Z"
+    }
+  ],
+  "clicks": [
+    {
+      "link_id": "00000001-0000-4000-8000-000000000000",
+      "day": "2026-12-02",
+      "name": "arch",
+      "via": "link",
+      "kind": "bot",
+      "source": "",
+      "country": "",
+      "device": "other",
+      "count": 2
+    },
+    {
+      "link_id": "00000001-0000-4000-8000-000000000000",
+      "day": "2026-12-02",
+      "name": "arch",
+      "via": "link",
+      "kind": "person",
+      "source": "?",
+      "country": "JP",
+      "device": "desktop",
+      "count": 1
+    },
+    {
+      "link_id": "00000001-0000-4000-8000-000000000000",
+      "day": "2026-12-02",
+      "name": "arch",
+      "via": "link",
+      "kind": "person",
+      "source": "discord",
+      "country": "TW",
+      "device": "phone",
+      "count": 40
+    },
+    {
+      "link_id": "00000001-0000-4000-8000-000000000000",
+      "day": "2026-12-02",
+      "name": "archbook",
+      "via": "qr",
+      "kind": "person",
+      "source": "",
+      "country": "TW",
+      "device": "tablet",
+      "count": 7
+    }
+  ]
+}

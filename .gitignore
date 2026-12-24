@@ -1,0 +1,12 @@
+node_modules/
+.wrangler/
+/wrangler.jsonc
+.dev.vars*
+.env*
+backups/
+coverage/
+reports/
+test-results/
+playwright-report/
+.stryker-tmp/
+.DS_Store

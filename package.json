@@ -1,0 +1,58 @@
+{
+  "name": "ginnel",
+  "version": "0.1.0-dev",
+  "private": true,
+  "description": "A self-hosted link shortener that runs entirely on Cloudflare.",
+  "keywords": [
+    "cloudflare-workers",
+    "link-shortener",
+    "qr-code",
+    "self-hosted",
+    "url-shortener"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler d1 migrations apply DB --local --config test/support/wrangler.jsonc && wrangler dev --config test/support/wrangler.jsonc",
+    "check": "npm run format:check && npm run lint && npm run types && npm run unused && npm test",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "lint": "oxlint",
+    "types": "wrangler types --config=wrangler.example.jsonc --check && tsc -p . && tsc -p test && tsc -p test/browser && tsc -p scripts",
+    "unused": "knip",
+    "test": "vitest run",
+    "test:browser": "playwright test",
+    "test:mutation": "stryker run",
+    "setup": "wrangler d1 migrations apply DB --remote",
+    "deploy": "wrangler deploy",
+    "backup": "node scripts/backup.ts",
+    "restore": "node scripts/restore.ts",
+    "compare": "node scripts/compare.ts"
+  },
+  "dependencies": {
+    "hono": "4.13.27",
+    "isbot": "5.2.6",
+    "jose": "6.3.1",
+    "qr": "0.7.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@cloudflare/vitest-plugin": "1.12.1",
+    "@playwright/test": "1.66.1",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
+    "@types/node": "24.19.5",
+    "fast-check": "4.11.0",
+    "knip": "6.56.2",
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.175.0"
+  },
+  "engines": {
+    "node": ">=22.19"
+  }
+}

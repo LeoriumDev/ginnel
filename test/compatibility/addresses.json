@@ -1,0 +1,19 @@
+[
+  ["/arch", 302, "https://example.com/book"],
+  ["/ARCH", 302, "https://example.com/book"],
+  ["/arch/", 302, "https://example.com/book"],
+  ["/arch.", 302, "https://example.com/book"],
+  ["/archbook", 302, "https://example.com/book"],
+  ["/q/arch", 302, "https://example.com/book"],
+  ["/q/archbook", 302, "https://example.com/book"],
+  ["/Q/ARCHBOOK", 302, "https://example.com/book"],
+  ["/docs/setup", 302, "https://docs.example.com/a%20b?lang=en#top"],
+  ["/docs/setup?utm_source=x&other=1", 302, "https://docs.example.com/a%20b?lang=en&utm_source=x#top"],
+  ["/docs/setup?lang=de", 302, "https://docs.example.com/a%20b?lang=en#top"],
+  ["/docs/setup?tag=discord", 302, "https://docs.example.com/a%20b?lang=en#top"],
+  ["/all?a=1&tag=x&b=2", 302, "https://example.com/all?a=1&b=2"],
+  ["/gone", 404, null],
+  ["/bad", 410, null],
+  ["/never", 404, null],
+  ["/", 404, null]
+]

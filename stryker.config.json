@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "vitest",
+  "tsconfigFile": "not-used.json",
+  "plugins": ["@stryker-mutator/vitest-runner"],
+  "vitest": { "configFile": "vitest.mutation.config.ts" },
+  "mutate": [
+    "src/links/name.ts",
+    "src/links/destination.ts",
+    "src/redirect/query.ts",
+    "src/clicks/visitor.ts",
+    "src/clicks/day.ts"
+  ],
+  "reporters": ["clear-text"],
+  "clearTextReporter": { "allowColor": false, "logTests": false },
+  "tempDirName": ".wrangler/stryker",
+  "thresholds": { "break": 90 }
+}

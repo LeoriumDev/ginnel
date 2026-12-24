@@ -1,0 +1,301 @@
+import AxeBuilder from "@axe-core/playwright";
+import { type Page, expect, test } from "@playwright/test";
+
+let problems: string[];
+
+test.beforeEach(({ page }) => {
+  // A blocked style or script shows up here, and so does any error in the page's own script.
+  problems = [];
+  page.on("console", (message) => {
+    if (message.type() === "error" || message.type() === "warning") problems.push(message.text());
+  });
+  page.on("pageerror", (error) => problems.push(error.message));
+});
+test.afterEach(() => expect(problems.filter((problem) => !/status of 4\d\d/.test(problem))).toEqual([]));
+
+const unique = (): string => `t${crypto.randomUUID().slice(0, 8)}`;
+
+/** An empty list shows the button twice. */
+const openNew = (page: Page): Promise<void> => page.getByRole("button", { name: "New link" }).first().click();
+
+async function create(page: Page, name: string, url: string, note = ""): Promise<void> {
+  await page.goto("/");
+  await openNew(page);
+  await page.getByLabel("Where should it lead?").fill(url);
+  await page.getByRole("form", { name: "New link" }).getByLabel("Name").fill(name);
+  await page.getByRole("form", { name: "New link" }).getByLabel("Note").fill(note);
+  await page.getByRole("button", { name: "Create link" }).click();
+  await expect(page.getByRole("status")).toContainText("Link created.");
+}
+
+/** Where a short link leads, without going there. */
+async function target(page: Page, name: string): Promise<[number, string | undefined]> {
+  const port = new URL(page.url()).port;
+  const response = await page.request.get(`http://go.localhost:${port}/${name}`, { maxRedirects: 0 });
+  return [response.status(), response.headers()["location"]];
+}
+
+async function check(page: Page, javaScriptEnabled: boolean): Promise<void> {
+  if (!javaScriptEnabled) return;
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(
+    violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.html).join(" | ")}`),
+  ).toEqual([]);
+  expect(await page.evaluate(() => document.compatMode), "the doctype is missing").toBe("CSS1Compat");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    "scrolls sideways",
+  ).toBeLessThanOrEqual(0);
+}
+
+test("the life of a link", async ({ page, javaScriptEnabled }) => {
+  const [first, second] = [unique(), unique()];
+  await create(page, first, "example.com/one", "A note");
+  await check(page, javaScriptEnabled);
+  expect(await target(page, first)).toEqual([302, "https://example.com/one"]);
+
+  await page.getByLabel("Leads to").fill("https://example.com/two");
+  await page.getByRole("textbox", { name: "Name the old name" }).fill(second);
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("status")).toContainText("Changes saved.");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(second);
+  await expect(page.getByText("Old names that still work")).toContainText(first);
+  for (const name of [first, second, `q/${first}`])
+    expect(await target(page, name)).toEqual([302, "https://example.com/two"]);
+
+  await page.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByRole("status")).toContainText("Link deleted.");
+  expect(await target(page, first)).toEqual([404, undefined]);
+  await page.getByRole("button", { name: "Bring back" }).click();
+  expect(await target(page, first)).toEqual([302, "https://example.com/two"]);
+  await page.getByRole("button", { name: "Block as dangerous" }).click();
+  expect(await target(page, first)).toEqual([410, undefined]);
+  await check(page, javaScriptEnabled);
+  await expect(page.locator("table.history tbody tr")).toHaveCount(5);
+});
+
+test("a mistake keeps what was typed and says what to do", async ({ page, javaScriptEnabled }) => {
+  await page.goto("/");
+  await openNew(page);
+  await expect(page.getByLabel("Where should it lead?")).toBeFocused();
+  await check(page, javaScriptEnabled);
+  await page.getByLabel("Where should it lead?").fill("javascript:alert(1)");
+  await page.getByRole("form", { name: "New link" }).getByLabel("Note").fill("still here");
+  await page.getByRole("button", { name: "Create link" }).click();
+  await expect(page.getByRole("alert")).toContainText("http:// or https://");
+  await expect(page.getByRole("form", { name: "New link" }).getByLabel("Note")).toHaveValue("still here");
+  await check(page, javaScriptEnabled);
+});
+
+test("the form for a new link closes and keeps what was typed", async ({ page }) => {
+  await page.goto("/");
+  const field = page.getByLabel("Where should it lead?");
+  await expect(field).toBeHidden();
+  await openNew(page);
+  await field.fill("https://example.com/");
+  await page.keyboard.press("Escape");
+  await expect(field).toBeHidden();
+  await openNew(page);
+  await expect(field).toHaveValue("https://example.com/");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(field).toBeHidden();
+});
+
+test("the back button and an old tab cannot undo a newer change", async ({ page, context }) => {
+  const name = unique();
+  await create(page, name, "https://example.com/1");
+  const old = await context.newPage();
+  await old.goto(page.url());
+  await page.getByLabel("Leads to").fill("https://example.com/2");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await old.getByLabel("Leads to").fill("https://example.com/3");
+  await old.getByRole("button", { name: "Save changes" }).click();
+  await expect(old.getByRole("alert")).toContainText("Someone changed this link");
+  expect(await target(page, name)).toEqual([302, "https://example.com/2"]);
+});
+
+test("the longest possible name fits on every page", async ({ page, javaScriptEnabled }) => {
+  const name = unique().padEnd(100, "x");
+  await create(page, name, `https://example.com/${"y".repeat(300)}`, "z".repeat(300));
+  await check(page, javaScriptEnabled);
+  await page.goto(`/?text=${name}`);
+  await check(page, javaScriptEnabled);
+});
+
+test("several links at once", async ({ page, javaScriptEnabled }) => {
+  const group = unique();
+  for (const end of ["a", "b"]) await create(page, `${group}-${end}`, "https://example.com/");
+  await page.goto(`/?text=${group}`);
+  if (!javaScriptEnabled) {
+    await expect(page.getByLabel("Select all links on this page")).toBeHidden();
+    for (const end of ["a", "b"]) await page.getByLabel(`Select ${group}-${end}`).check();
+  } else await page.getByLabel("Select all links on this page").check();
+  await check(page, javaScriptEnabled);
+  await page.getByLabel("Selected links").selectOption("Delete");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Delete 2 links?");
+  await check(page, javaScriptEnabled);
+  await page.getByRole("button", { name: "Delete 2 links" }).click();
+  await expect(page.getByRole("status")).toContainText("Done.");
+  expect(await target(page, `${group}-a`)).toEqual([404, undefined]);
+});
+
+test("copying an address", async ({ page, context, javaScriptEnabled }) => {
+  test.skip(!javaScriptEnabled, "The button only appears with JavaScript.");
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const name = unique();
+  await create(page, name, "https://example.com/");
+  await page.getByRole("button", { name: "Copy the short link" }).click();
+  await expect(page.getByRole("button", { name: "Copied" })).toHaveText("Copied");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`https://go.localhost/${name}`);
+});
+
+test("a refused copy does not say it worked", async ({ page, javaScriptEnabled }) => {
+  test.skip(!javaScriptEnabled, "The button only appears with JavaScript.");
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error("refused"));
+  });
+  await create(page, unique(), "https://example.com/");
+  await page.getByRole("button", { name: "Copy the short link" }).click();
+  await expect(page.getByRole("button", { name: "Not allowed" })).toBeVisible();
+});
+
+test("sources, settings, statistics and pages that do not exist", async ({ page, javaScriptEnabled }) => {
+  const source = unique();
+  await page.goto("/sources");
+  await page.getByLabel("New source").fill(source);
+  await page.getByRole("button", { name: "Add source" }).click();
+  await expect(page.getByRole("status")).toContainText("Source added.");
+  await check(page, javaScriptEnabled);
+
+  const name = unique();
+  await create(page, name, "https://example.com/");
+  const link = page.url();
+  const phone =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1";
+  for (let i = 0; i < 3; i++) {
+    await page.request.get(`http://go.localhost:${new URL(link).port}/${name}?tag=${source}`, {
+      maxRedirects: 0,
+      headers: { "user-agent": phone },
+    });
+  }
+  await expect(async () => {
+    await page.goto(link);
+    await expect(page.locator(".total")).toHaveText("3 clicks", { timeout: 500 });
+  }).toPass({ timeout: 10_000 });
+  await expect(page.getByRole("table", { name: "Source" })).toContainText(source);
+  await expect(page.locator(".chart .tip").last()).toBeHidden();
+  await page.locator(".chart .place").last().hover();
+  await expect(page.locator(".chart .tip").last()).toBeVisible();
+  await expect(page.locator(".chart .tip").last()).toHaveText(/: 3$/);
+  await page.getByText("Show as a table").click();
+  await check(page, javaScriptEnabled);
+
+  await page.goto("/settings");
+  await check(page, javaScriptEnabled);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("status")).toContainText("Settings saved.");
+  await page.goto("/nothing-here");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found");
+  await check(page, javaScriptEnabled);
+});
+
+test("pointing at log out does not log out", async ({ page, javaScriptEnabled, isMobile }) => {
+  await page.goto("/");
+  const logOut = page.getByRole("link", { name: "Log out" });
+  // Other pages load as soon as the mouse rests on their link. A phone has no mouse.
+  if (javaScriptEnabled && !isMobile) {
+    const loaded: string[] = [];
+    const browser = await page.context().newCDPSession(page);
+    browser.on("Preload.prefetchStatusUpdated", ({ key }) => loaded.push(new URL(key.url).pathname));
+    browser.on("Preload.prerenderStatusUpdated", ({ key }) => loaded.push(new URL(key.url).pathname));
+    await browser.send("Preload.enable");
+    await logOut.hover();
+    await page.waitForTimeout(1000);
+    await page.getByRole("link", { name: "Sources" }).hover();
+    await expect.poll(() => loaded).toContain("/sources");
+    expect(loaded).not.toContain("/cdn-cgi/access/logout");
+  }
+  await logOut.click();
+  await expect(page).toHaveURL(/\/cdn-cgi\/access\/logout$/);
+});
+
+test("light and dark can be switched, and the choice stays", async ({ page, context, javaScriptEnabled }) => {
+  const look = (one: Page): Promise<string> =>
+    one.evaluate(() => (getComputedStyle(document.body).backgroundColor === "rgb(10, 10, 10)" ? "dark" : "light"));
+  const toggle = page.getByRole("button", { name: "Switch between light and dark" });
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/");
+  if (!javaScriptEnabled) return expect(toggle).toBeHidden();
+
+  const other = await context.newPage();
+  await other.emulateMedia({ colorScheme: "light" });
+  await other.goto("/settings");
+  await toggle.click();
+  expect(await look(page)).toBe("dark");
+  await expect.poll(() => look(other), "an open tab follows").toBe("dark");
+  await check(page, javaScriptEnabled);
+
+  // Notes the choice at the moment the page's body appears, which is before anything can be drawn.
+  await page.addInitScript(() => {
+    new MutationObserver((_changes, observer) => {
+      if (!document.body) return;
+      observer.disconnect();
+      Reflect.set(window, "early", document.documentElement.dataset["theme"]);
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.reload();
+  expect(await page.evaluate(() => Reflect.get(window, "early") as unknown), "no flash of the other look").toBe("dark");
+  await page.getByRole("link", { name: "Deleted" }).click();
+  await expect(page).toHaveURL(/state=deleted/);
+  expect(await look(page)).toBe("dark");
+
+  await toggle.click();
+  expect(await look(page)).toBe("light");
+  await page.emulateMedia({ colorScheme: "dark" });
+  expect(await look(page), "follows the device again").toBe("dark");
+});
+
+test("the next tab is loaded before it is clicked", async ({ page, javaScriptEnabled }) => {
+  test.skip(!javaScriptEnabled, "Browsers load nothing in advance when scripts are off.");
+  await expect(async () => {
+    await page.goto("/");
+    // Only the tabs load without the mouse coming near them, so this waits instead of moving it.
+    await page.waitForTimeout(500);
+    await page.getByRole("link", { name: "Deleted" }).click();
+    await expect(page).toHaveURL(/state=deleted/);
+    // The type definitions do not know this property yet.
+    const early = await page.evaluate(() =>
+      performance.getEntriesByType("navigation").map((entry) => Reflect.get(entry, "deliveryType") as unknown),
+    );
+    expect(early).toEqual(["navigational-prefetch"]);
+  }).toPass();
+});
+
+test("choosing an order sorts the list at once", async ({ page, javaScriptEnabled }) => {
+  const group = unique();
+  for (const end of ["a", "b"]) await create(page, `${group}-${end}`, "https://example.com/");
+  await page.goto(`/?text=${group}`);
+  const names = page.locator("table.links tbody a");
+  await expect(names).toContainText(["-b", "-a"]);
+  await page.getByLabel("Sort by").selectOption("Name");
+  if (javaScriptEnabled) await expect(page.getByRole("button", { name: "Search" })).toBeHidden();
+  else await page.getByRole("button", { name: "Search" }).click();
+  await expect(page).toHaveURL(/sort=name/);
+  await expect(names).toContainText(["-a", "-b"]);
+});
+
+test("the keyboard reaches everything, starting with a way past the menu", async ({ page, javaScriptEnabled }) => {
+  test.skip(!javaScriptEnabled);
+  await page.goto("/");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+  await expect(page.getByRole("link", { name: "Skip to content" })).toBeInViewport();
+});
+
+test("pages for visitors", async ({ page, javaScriptEnabled }) => {
+  await page.goto("/");
+  await page.goto(`http://go.localhost:${new URL(page.url()).port}/no-such-link`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("This link does not exist");
+  await check(page, javaScriptEnabled);
+});

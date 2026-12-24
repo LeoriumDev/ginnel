@@ -1,0 +1,301 @@
+import { execFile } from "node:child_process";
+import { mkdir, readdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { promisify } from "node:util";
+import fc from "fast-check";
+import { afterAll, describe, expect, test } from "vitest";
+import { Backup, compare, toSql } from "../../src/backup/format.ts";
+
+const files = (await readdir("migrations")).toSorted();
+const migrations = await Promise.all(files.map((file) => readFile(join("migrations", file), "utf8")));
+const id = (n: number) => `${String(n).padStart(8, "0")}-0000-4000-8000-000000000000`;
+
+function sample(notes: string[], renamed = false): Backup {
+  const change = (link: number, version: number, note: string, url = `https://example.com/${link}`) => ({
+    link_id: id(link),
+    version,
+    id: id(link * 100 + version),
+    previous_id: version === 1 ? null : id(link * 100 + version - 1),
+    name: renamed && version > 1 ? `new-${link}` : `n${link}`,
+    url,
+    note,
+    state: "active" as const,
+    pass: "utm" as const,
+    changed_by: "me",
+    changed_at: "2026-12-24T00:00:00.000Z",
+  });
+  return {
+    format: "ginnel-backup",
+    version: 1,
+    created_at: "2026-12-24T00:00:00.000Z",
+    settings: { statistics: "off", time_zone: "Asia/Taipei", random_length: "8", plan: "paid" },
+    sources: ["discord", "youtube"],
+    changes: notes.flatMap((note, index) => [change(index + 1, 1, note), change(index + 1, 2, "")]),
+    clicks: notes.map((_, index) => ({
+      link_id: id(index + 1),
+      day: "2026-12-24",
+      name: `n${index + 1}`,
+      via: "link",
+      kind: "person",
+      source: "",
+      country: "TW",
+      device: "phone",
+      count: 3,
+    })),
+  };
+}
+
+function empty(): DatabaseSync {
+  const db = new DatabaseSync(":memory:");
+  for (const migration of migrations) db.exec(migration);
+  return db;
+}
+
+describe("restoring", () => {
+  test("keeps every character of a note", () => {
+    const note = fc.oneof(
+      fc.string({ unit: "binary", maxLength: 60 }),
+      fc.constantFrom(
+        "a'b",
+        "';\nDROP TABLE links;--",
+        "line\r\nline",
+        "中文 🏠",
+        "\0x",
+        "use BEGIN TRANSACTION; then COMMIT; ok",
+        "?1",
+      ),
+    );
+    fc.assert(
+      fc.property(fc.array(note, { minLength: 1, maxLength: 4 }), (notes) => {
+        const backup = sample(notes);
+        const db = empty();
+        db.exec(toSql(backup));
+        const saved = db.prepare("SELECT hex(note) AS note FROM changes WHERE version = 1 ORDER BY link_id").all() as {
+          note: string;
+        }[];
+        expect(saved.map((row) => Buffer.from(row.note, "hex").toString("utf8"))).toEqual(notes);
+        expect(db.prepare("SELECT count(*) AS n FROM links").get()).toEqual({ n: notes.length });
+        db.close();
+      }),
+    );
+  });
+
+  test("changes nothing in a database that already has links", () => {
+    const db = empty();
+    db.exec(toSql(sample(["mine"])));
+    const before = db.prepare("SELECT * FROM changes").all();
+    // D1 runs a file as one transaction, which SQLite needs to be told.
+    expect(() => db.exec(`BEGIN; ${toSql(sample(["other", "second"]))} COMMIT;`)).toThrow("CHECK");
+    db.exec("ROLLBACK");
+    expect(db.prepare("SELECT * FROM changes").all()).toEqual(before);
+  });
+
+  test("refuses a file whose history was damaged", () => {
+    const backup = sample(["a"]);
+    backup.changes[1]!.previous_id = id(999);
+    expect(() => empty().exec(toSql(backup))).toThrow("ginnel:stale");
+  });
+});
+
+test("a damaged or foreign file is refused before anything is written", () => {
+  const good = sample(["a"]);
+  expect(Backup.safeParse(good).success).toBe(true);
+  for (const bad of [
+    null,
+    [],
+    {},
+    { ...good, format: "other" },
+    { ...good, version: 2 },
+    { ...good, changes: undefined },
+    { ...good, extra: 1 },
+    { ...good, settings: { statistics: 1 } },
+    { ...good, changes: [{ ...good.changes[0], version: "1; DROP TABLE links" }] },
+    { ...good, changes: [{ ...good.changes[0], name: "q/arch" }] },
+    { ...good, changes: [{ ...good.changes[0], url: "relative/path" }] },
+    { ...good, clicks: [{ ...good.clicks[0], count: 0 }] },
+  ]) {
+    expect(Backup.safeParse(bad).success).toBe(false);
+  }
+});
+
+test("the comparison names missing, changed and new links", () => {
+  const [old, now] = [sample(["a", "b"]), sample(["a", "b", "c"], true)];
+  now.changes = now.changes.filter((change) => change.link_id !== id(2));
+  expect(compare(old, now).map(({ name, what }) => [name, what])).toEqual([
+    ["n1", "different now"],
+    ["n2", "missing now"],
+    ["new-3", "new"],
+  ]);
+  expect(compare(old, structuredClone(old))).toEqual([]);
+
+  // Going back in time also loses names, although the link itself looks the same as before.
+  const change = old.changes[0]!;
+  const menu = (version: number, name: string) => ({ ...change, version, id: id(version), name });
+  const full = { ...old, changes: [menu(1, "menu"), menu(2, "summer"), menu(3, "menu")] };
+  const [difference] = compare(full, { ...full, changes: full.changes.slice(0, 1) });
+  expect(difference).toMatchObject({
+    what: "different now",
+    before: expect.stringContaining("active, /menu, https://example.com/1, also /summer"),
+  });
+  expect(difference?.now).toContain("without 2 of its earlier changes");
+
+  expect(compare(full, { ...full, changes: full.changes.slice(0, 2) })[0]?.now).toContain("without 1 of");
+
+  const passing = { ...old, changes: [{ ...change, note: 'a "b"', pass: "all" as const }] };
+  const plain = { ...old, changes: [{ ...change, note: "" }] };
+  expect(compare(plain, passing)).toEqual([
+    {
+      name: "n1",
+      what: "different now",
+      before: "active, /n1, https://example.com/1",
+      now: 'active, /n1, https://example.com/1, passes everything on, note "a \\"b\\""',
+    },
+  ]);
+});
+
+describe("the commands", () => {
+  const run = promisify(execFile);
+  const folders: string[] = [];
+  afterAll(async () => {
+    for (const folder of folders) await rm(folder, { recursive: true });
+  });
+
+  /** A project folder of its own, so nothing touches the database of "npm run dev". */
+  async function project(): Promise<(...args: string[]) => Promise<string>> {
+    const folder = await mkdtemp(join(tmpdir(), "ginnel-test-"));
+    folders.push(folder);
+    await writeFile(
+      join(folder, "wrangler.json"),
+      JSON.stringify({
+        name: "x",
+        compatibility_date: "2026-12-01",
+        d1_databases: [
+          { binding: "DB", database_name: "x", database_id: "x", migrations_dir: join(process.cwd(), "migrations") },
+        ],
+      }),
+    );
+    const config = ["--config", join(folder, "wrangler.json")];
+    await run(process.execPath, [
+      "node_modules/wrangler/bin/wrangler.js",
+      "d1",
+      "migrations",
+      "apply",
+      "DB",
+      "--local",
+      ...config,
+    ]);
+    return async (script, ...args) => {
+      if (script === "sql") {
+        const wrangler = [
+          "node_modules/wrangler/bin/wrangler.js",
+          "d1",
+          "execute",
+          "DB",
+          "--local",
+          "--command",
+          ...args,
+        ];
+        return (await run(process.execPath, [...wrangler, ...config])).stdout;
+      }
+      return (await run(process.execPath, [`scripts/${script}.ts`, ...args, "--local", ...config])).stdout;
+    };
+  }
+
+  test("a restore that does not match its file says so", async () => {
+    const [run2, folder] = [await project(), await mkdtemp(join(tmpdir(), "ginnel-files-"))];
+    folders.push(folder);
+    const file = join(folder, "twice.json");
+    await writeFile(file, JSON.stringify({ ...sample(["x"]), sources: ["discord", "discord"] }));
+    await expect(run2("restore", file)).rejects.toThrow("differs from the backup");
+  }, 180_000);
+
+  test("a restore into a database without its rules says so", async () => {
+    const [run2, folder] = [await project(), await mkdtemp(join(tmpdir(), "ginnel-files-"))];
+    folders.push(folder);
+    await writeFile(join(folder, "one.json"), JSON.stringify(sample(["x"])));
+    await run2("sql", "DROP TRIGGER names_keep_delete");
+    await expect(run2("restore", join(folder, "one.json"))).rejects.toThrow("Do not use this database");
+  }, 180_000);
+
+  test("every old backup file restores through the real command, and later damage is noticed", async () => {
+    for (const file of (await readdir("test/compatibility")).filter((name) => name.startsWith("backup-"))) {
+      const run2 = await project();
+      const path = join("test/compatibility", file);
+      expect(await run2("restore", path)).toContain("Restored and checked");
+      expect(await run2("compare", path)).toContain("Every link is the same.");
+      await run2("sql", "DROP TRIGGER names_keep_delete; DELETE FROM names WHERE name = 'archbook'");
+      await expect(run2("compare", path)).rejects.toThrow("1 names or links do not match");
+    }
+  }, 180_000);
+
+  test("a file with its rows in another order restores as well", async () => {
+    const [run2, folder] = [await project(), await mkdtemp(join(tmpdir(), "ginnel-files-"))];
+    const backup = JSON.parse(await readFile("test/compatibility/backup-0.1.json", "utf8")) as { clicks: unknown[] };
+    const path = join(folder, "reversed.json");
+    await writeFile(path, JSON.stringify({ ...backup, clicks: backup.clicks.toReversed() }));
+    expect(await run2("restore", path)).toContain("Restored and checked");
+  }, 180_000);
+
+  test("a backup made while links are created and clicked can still be restored", async () => {
+    const folder = await mkdtemp(join(tmpdir(), "ginnel-busy-"));
+    folders.push(folder);
+    const [data, file] = [join(folder, "data.sqlite"), join(folder, "backup.json")];
+    const db = new DatabaseSync(data);
+    for (const migration of migrations) db.exec(migration);
+    db.close();
+    // Stands in for Wrangler. After most answers, someone creates a link and someone else clicks it.
+    await mkdir(join(folder, "node_modules/wrangler/bin"), { recursive: true });
+    await writeFile(
+      join(folder, "node_modules/wrangler/bin/wrangler.js"),
+      `const { DatabaseSync } = require("node:sqlite");
+       const db = new DatabaseSync(${JSON.stringify(data)});
+       const sql = process.argv[process.argv.indexOf("--command") + 1];
+       console.log(JSON.stringify([{ results: db.prepare(sql).all() }]));
+       const known = db.prepare("SELECT count(*) AS n FROM links").get().n;
+       if (known < 3 || (sql.includes("count(*)") && known < 6)) {
+         const id = crypto.randomUUID();
+         db.prepare("INSERT INTO changes (link_id, version, id, name, url, note, state, pass, changed_by, changed_at) VALUES (?, 1, ?, ?, 'https://example.com/', '', 'active', 'utm', 'me', '2026-12-24T00:00:00.000Z')").run(id, crypto.randomUUID(), "n" + known);
+         db.prepare("INSERT INTO clicks VALUES (?, '2026-12-24', ?, 'link', 'person', '', 'TW', 'phone', 1)").run(id, "n" + known);
+       }`,
+    );
+    await run(process.execPath, [join(process.cwd(), "scripts/backup.ts"), file], { cwd: folder });
+    const backup = Backup.parse(JSON.parse(await readFile(file, "utf8")));
+    const links = backup.changes.map((change) => change.link_id);
+    expect(links.length).toBeGreaterThan(2);
+    expect(backup.clicks.length).toBeGreaterThan(0);
+    expect(backup.clicks.filter((click) => !links.includes(click.link_id))).toEqual([]);
+    expect(() => empty().exec(toSql(backup))).not.toThrow();
+  }, 180_000);
+
+  test("a restored database gives the same backup again", async () => {
+    const [first, folder] = [await project(), await mkdtemp(join(tmpdir(), "ginnel-files-"))];
+    folders.push(folder);
+    const [original, again] = [join(folder, "original.json"), join(folder, "again.json")];
+    const backup = sample(
+      ["it's", "中文\nsecond line", "BEGIN TRANSACTION; COMMIT;", "BEGIN TRANSACTION explained"],
+      true,
+    );
+    // More rows than one question to the database returns.
+    const click = backup.clicks[0]!;
+    for (let i = 0; i < 5100; i++)
+      backup.clicks.push({ ...click, day: "2026-12-25", source: `s${String(i).padStart(5, "0")}` });
+    backup.clicks.sort((a, b) => (a.link_id + a.day + a.source < b.link_id + b.day + b.source ? -1 : 1));
+    await writeFile(original, JSON.stringify(backup));
+    expect(await first("restore", original)).toContain("Restored and checked 8 changes and 5104 click counts");
+    await first("backup", again);
+    expect({ ...JSON.parse(await readFile(again, "utf8")), created_at: "" }).toEqual({ ...backup, created_at: "" });
+    expect(await first("compare", original)).toContain("Every link is the same");
+    const without = join(folder, "without.json");
+    const others = <T extends { link_id: string }>(rows: T[]) => rows.filter((row) => row.link_id !== id(1));
+    await writeFile(
+      without,
+      JSON.stringify({ ...backup, changes: others(backup.changes), clicks: others(backup.clicks) }),
+    );
+    expect(await first("compare", without)).toMatch(/^\/new-1: new\n  now: /);
+    await expect(first("restore", original)).rejects.toThrow("already has links");
+
+    await expect(first("backup", again)).rejects.toThrow("EEXIST");
+  }, 180_000);
+});

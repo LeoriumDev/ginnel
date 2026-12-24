@@ -1,0 +1,20 @@
+{
+  // For tests and "npm run dev" on your own computer. Never deployed.
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "ginnel-local",
+  "main": "local-worker.ts",
+  "compatibility_date": "2026-12-01",
+  // Node's built-in modules, which Ginnel does not use. Loading them makes the first page after a pause slower.
+  "compatibility_flags": ["no_nodejs_compat", "no_nodejs_compat_v2"],
+  "assets": { "directory": "../../public" },
+  "vars": {
+    "LINK_HOST": "go.localhost",
+    "ADMIN_HOST": "admin.localhost",
+    "ACCESS_TEAM": "local-team",
+    "ACCESS_AUD": "1111111111111111111111111111111111111111111111111111111111111111",
+    "OWNER_EMAILS": "owner@example.com, Second.Owner@example.com",
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "ginnel-local", "database_id": "local", "migrations_dir": "../../migrations" },
+  ],
+}
