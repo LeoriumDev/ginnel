@@ -37,6 +37,8 @@ async function target(page: Page, name: string): Promise<[number, string | undef
 
 async function check(page: Page, javaScriptEnabled: boolean): Promise<void> {
   if (!javaScriptEnabled) return;
+  // The contrast check skips single characters, so a small number would hide a colour that is too faint.
+  await page.locator(".count").evaluateAll((counts) => counts.forEach((count) => (count.textContent = "10")));
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(
     violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.html).join(" | ")}`),
@@ -226,14 +228,19 @@ test("light and dark can be switched, and the choice stays", async ({ page, cont
   const toggle = page.getByRole("button", { name: "Switch between light and dark" });
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
-  if (!javaScriptEnabled) return expect(toggle).toBeHidden();
+  if (!javaScriptEnabled) {
+    expect(await look(page), "dark is the default, whatever the device uses").toBe("dark");
+    return expect(toggle).toBeHidden();
+  }
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  expect(await look(page), "dark is the default, whatever the device uses").toBe("dark");
 
   const other = await context.newPage();
-  await other.emulateMedia({ colorScheme: "light" });
   await other.goto("/settings");
   await toggle.click();
-  expect(await look(page)).toBe("dark");
-  await expect.poll(() => look(other), "an open tab follows").toBe("dark");
+  expect(await look(page)).toBe("light");
+  await expect.poll(() => look(other), "an open tab follows").toBe("light");
   await check(page, javaScriptEnabled);
 
   // Notes the choice at the moment the page's body appears, which is before anything can be drawn.
@@ -245,15 +252,15 @@ test("light and dark can be switched, and the choice stays", async ({ page, cont
     }).observe(document, { childList: true, subtree: true });
   });
   await page.reload();
-  expect(await page.evaluate(() => Reflect.get(window, "early") as unknown), "no flash of the other look").toBe("dark");
+  expect(await page.evaluate(() => Reflect.get(window, "early") as unknown), "no flash of dark").toBe("light");
   await page.getByRole("link", { name: "Deleted" }).click();
   await expect(page).toHaveURL(/state=deleted/);
-  expect(await look(page)).toBe("dark");
+  expect(await look(page)).toBe("light");
 
   await toggle.click();
-  expect(await look(page)).toBe("light");
-  await page.emulateMedia({ colorScheme: "dark" });
-  expect(await look(page), "follows the device again").toBe("dark");
+  expect(await look(page)).toBe("dark");
+  await page.reload();
+  expect(await look(page)).toBe("dark");
 });
 
 test("the next tab is loaded before it is clicked", async ({ page, javaScriptEnabled }) => {

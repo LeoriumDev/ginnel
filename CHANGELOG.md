@@ -10,6 +10,6 @@ The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). [COMP
 - Clicks per day by country, device, source and address type, with bots and link previews apart
 - QR codes as SVG and PNG
 - Login through Cloudflare Access, and a button to log out
-- Light and dark, following the device or switched with a button
+- Dark, with a button to switch to light
 - Commands for backup, restore and comparison
 - `/_/health` for monitoring

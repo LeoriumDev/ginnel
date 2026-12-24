@@ -1,6 +1,6 @@
 /* Gray and black for everything that stays the same. The one colour marks data, links and what is in use. */
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
   --wall: light-dark(#fafafa, #0a0a0a);
   --lane: light-dark(#f4f4f5, #1f1f22);
   --raised: light-dark(#ffffff, #121213);
@@ -26,9 +26,6 @@
 }
 :root[data-theme="light"] {
   color-scheme: light;
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
 }
 * {
   box-sizing: border-box;
@@ -548,6 +545,9 @@ legend {
   margin-left: 0.15rem;
   color: var(--quiet);
   font-variant-numeric: tabular-nums;
+}
+.segments a[aria-current] .count {
+  color: var(--second);
 }
 
 /* --- All links */

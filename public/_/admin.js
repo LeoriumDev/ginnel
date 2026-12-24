@@ -32,11 +32,8 @@ const toggle = document.querySelector("[data-toggle-theme]");
 if (toggle) {
   toggle.hidden = false;
   toggle.addEventListener("click", () => {
-    const device = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-    const next = (localStorage.getItem("theme") ?? device) === "dark" ? "light" : "dark";
-    // Choosing what the device uses anyway goes back to following the device.
-    if (next === device) localStorage.removeItem("theme");
-    else localStorage.setItem("theme", next);
+    if (localStorage.getItem("theme") === "light") localStorage.removeItem("theme");
+    else localStorage.setItem("theme", "light");
     applyTheme();
   });
 }

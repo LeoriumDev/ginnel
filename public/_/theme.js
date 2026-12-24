@@ -1,7 +1,6 @@
-// Runs before the page is drawn, so a chosen look shows from the start. Without a choice, the device decides.
+// Runs before the page is drawn, so a chosen look shows from the start. Dark is the default; only light is ever stored.
 const applyTheme = () => {
-  const chosen = localStorage.getItem("theme");
-  if (chosen) document.documentElement.dataset.theme = chosen;
+  if (localStorage.getItem("theme") === "light") document.documentElement.dataset.theme = "light";
   else delete document.documentElement.dataset.theme;
 };
 applyTheme();

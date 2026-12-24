@@ -3,6 +3,11 @@ import { defineConfig, devices } from "@playwright/test";
 const PORT = 8790;
 const STORE = ".wrangler/browser-test";
 const WRANGLER = `--config test/support/wrangler.jsonc --persist-to ${STORE}`;
+/** A browser in which light was chosen. Without a choice, every page is dark. */
+const LIGHT = {
+  cookies: [],
+  origins: [{ origin: `http://admin.localhost:${PORT}`, localStorage: [{ name: "theme", value: "light" }] }],
+};
 
 export default defineConfig({
   testDir: "test/browser",
@@ -19,7 +24,7 @@ export default defineConfig({
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
     { name: "phone", use: { ...devices["Pixel 7"], viewport: { width: 320, height: 700 } } },
-    { name: "dark", use: { ...devices["Desktop Chrome"], colorScheme: "dark" } },
+    { name: "light", use: { ...devices["Desktop Chrome"], storageState: LIGHT } },
     { name: "no-javascript", use: { ...devices["Desktop Chrome"], javaScriptEnabled: false } },
   ],
   webServer: {
