@@ -33,6 +33,7 @@ describe("values a visitor adds", () => {
     ["https://a.example/?utm_source=mine", "?utm_source=theirs", "utm", "https://a.example/?utm_source=mine"],
     // An open redirect on the other side is not reachable unless the owner passes everything on.
     ["https://a.example/login", "?next=https://evil.example", "utm", "https://a.example/login"],
+    ["https://a.example/login", "?next=utm_x&my_utm_source=x", "utm", "https://a.example/login"],
     // "tag" is this program's own label. The owner's Amazon tag stays.
     ["https://amazon.com/dp/1?tag=mine-20", "?tag=discord", "all", "https://amazon.com/dp/1?tag=mine-20"],
     ["https://a.example/", "?tag=discord&TAG=x", "all", "https://a.example/"],

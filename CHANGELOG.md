@@ -2,17 +2,7 @@
 
 The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). [COMPATIBILITY.md](COMPATIBILITY.md) explains the version numbers.
 
-## Unreleased
-
-### Added
-
-- Links with chosen or random names, folders, edit, rename, delete, block, search and bulk actions, and a complete history
-- Clicks per day by country, device, source and address type, with bots and link previews apart
-- QR codes as SVG and PNG
-- Login through Cloudflare Access, and a button to log out
-- Dark, with a button to switch to light
-- Commands for backup, restore and comparison
-- `/_/health` for monitoring
+## 0.2.0, not released yet
 
 ### Fixed
 
@@ -27,3 +17,15 @@ The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). [COMP
 - After a conflict, the page also repeats the choice about values after "?"
 - Restoring accepts a file whose changes are in another order, and reads far fewer rows for a link with many names
 - On small phones, the tabs fit with thousands of links
+
+## 0.1.0, not released yet
+
+### Added
+
+- Links with chosen or random names, folders, edit, rename, delete, block, search and bulk actions, and a complete history
+- Clicks per day by country, device, source and address type, with bots and link previews apart
+- QR codes as SVG and PNG
+- Login through Cloudflare Access, and a button to log out
+- Dark, with a button to switch to light
+- Commands for backup, restore and comparison
+- `/_/health` for monitoring
