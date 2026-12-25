@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { parseName, randomName, readPath } from "../../src/links/name.ts";
 
@@ -44,8 +44,8 @@ describe("names the owner types", () => {
 });
 
 describe("paths visitors open", () => {
-  test("every name is found again, however it is written", () => {
-    fc.assert(
+  test("every name is found again, however it is written", async () => {
+    await fc.assert(
       fc.property(
         name,
         fc.constantFrom(
@@ -75,8 +75,8 @@ describe("paths visitors open", () => {
     );
   });
 
-  test("whatever is found is a valid name, and nothing throws", () => {
-    fc.assert(
+  test("whatever is found is a valid name, and nothing throws", async () => {
+    await fc.assert(
       fc.property(fc.oneof(fc.string({ unit: "binary" }), fc.webPath()), (text) => {
         const found = readPath("/" + text);
         if (found) expect(parseName(found.name)).toEqual({ name: found.name });

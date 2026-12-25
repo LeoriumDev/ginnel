@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterAll, describe, expect, test } from "vitest";
 import { Backup, compare, toSql } from "../../src/backup/format.ts";
 
@@ -54,7 +54,7 @@ function empty(): DatabaseSync {
 }
 
 describe("restoring", () => {
-  test("keeps every character of a note", () => {
+  test("keeps every character of a note", async () => {
     const note = fc.oneof(
       fc.string({ unit: "binary", maxLength: 60 }),
       fc.constantFrom(
@@ -67,7 +67,7 @@ describe("restoring", () => {
         "?1",
       ),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(note, { minLength: 1, maxLength: 4 }), (notes) => {
         const backup = sample(notes);
         const db = empty();

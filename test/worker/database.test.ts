@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, test } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { type Backup, LEFT_OUT, TABLES, rowsWritten, toSql } from "../../src/backup/format.ts";
 import { FOR_LINKS } from "../../src/complete.ts";
 import { parseName } from "../../src/links/name.ts";
@@ -141,7 +141,7 @@ test("the rules hold even when ordinary checks are turned off", async () => {
 
 test("the database and the program allow the same names", async () => {
   const text = fc.stringMatching(/^[aq/-]{1,6}$/);
-  for (const [i, name] of fc.sample(text, 200).entries()) {
+  for (const [i, name] of (await fc.sample(text, { numRuns: 200 })).entries()) {
     const parsed = parseName(name);
     const allowed = "name" in parsed && parsed.name === name;
     const outcome = await env.DB.prepare(change("INSERT", 9000 + i, 1, 9000 + i, null, { name }))

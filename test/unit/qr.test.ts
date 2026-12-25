@@ -1,5 +1,5 @@
 import { crc32, inflateSync } from "node:zlib";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import decodeQR from "qr/decode.js";
 import { expect, test } from "vitest";
 import { makeCode, toPng, toSvg } from "../../src/qr/qr.ts";
@@ -31,7 +31,7 @@ function readPng(png: Uint8Array) {
 test("every downloaded PNG can be read back", async () => {
   const name = fc.stringMatching(/^[a-z0-9-]{1,40}(\/[a-z0-9]{1,30})?$/);
   await fc.assert(
-    fc.asyncProperty(name, async (value) => {
+    fc.property(name, async (value) => {
       const address = `https://go.example.com/q/${value}`;
       const code = makeCode(address);
       const image = readPng(await toPng(code));

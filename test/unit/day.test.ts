@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, test, vi } from "vitest";
 import { toBars } from "../../src/admin/format.ts";
 import { addDays, dayIn, isTimeZone } from "../../src/clicks/day.ts";
@@ -28,11 +28,11 @@ describe("days", () => {
     made.mockRestore();
   });
 
-  test("moving by days reverses", () => {
+  test("moving by days reverses", async () => {
     const day = fc
       .date({ min: new Date("2000-01-01"), max: new Date("2100-01-01"), noInvalidDate: true })
       .map((date) => date.toISOString().slice(0, 10));
-    fc.assert(
+    await fc.assert(
       fc.property(day, fc.integer({ min: -4000, max: 4000 }), (start, count) => {
         expect(addDays(addDays(start, count), -count)).toBe(start);
       }),
@@ -51,8 +51,8 @@ describe("days", () => {
   });
 });
 
-test("joining days into weeks and months loses no click", () => {
-  fc.assert(
+test("joining days into weeks and months loses no click", async () => {
+  await fc.assert(
     // Without "max" the library tries only a dozen days, and joining starts at 46.
     fc.property(fc.array(fc.nat(1000), { minLength: 1, maxLength: 900, size: "max" }), (counts) => {
       const days = counts.map((clicks, index) => ({ value: addDays("2024-01-15", index), clicks }));

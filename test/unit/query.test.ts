@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { addQuery } from "../../src/redirect/query.ts";
 
@@ -47,12 +47,12 @@ describe("values a visitor adds", () => {
     expect(addQuery(destination, query, pass)).toBe(expected),
   );
 
-  test("the owner's address is only ever extended", () => {
+  test("the owner's address is only ever extended", async () => {
     const text = fc.string({ maxLength: 12 });
     const visitor = fc.array(fc.tuple(fc.oneof(text, fc.constantFrom("v", "V", "utm_a", "tag", "next")), text), {
       maxLength: 6,
     });
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.webUrl({ withQueryParameters: true, withFragments: true }),
         visitor,

@@ -30,7 +30,7 @@
     "compare": "node scripts/compare.ts"
   },
   "dependencies": {
-    "hono": "4.13.27",
+    "hono": "5.0.3",
     "isbot": "5.2.6",
     "jose": "6.3.1",
     "qr": "0.7.2",
@@ -42,8 +42,8 @@
     "@playwright/test": "1.66.1",
     "@stryker-mutator/core": "10.1.1",
     "@stryker-mutator/vitest-runner": "10.1.1",
-    "@types/node": "24.19.5",
-    "fast-check": "4.11.0",
+    "@types/node": "26.6.12",
+    "fast-check": "5.0.1",
     "knip": "6.56.2",
     "oxfmt": "0.83.0",
     "oxlint": "1.98.0",
