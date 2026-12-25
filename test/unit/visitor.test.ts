@@ -80,6 +80,13 @@ test("only well-formed countries are kept", () => {
   expect(countryOf(new Request("https://x.example/"))).toBe("");
 });
 
+test("a long nonsense tag is refused without searching through it", () => {
+  const query = new URLSearchParams({ tag: `${"-".repeat(16_000)}a` });
+  const start = performance.now();
+  for (let i = 0; i < 5; i++) expect(sourceOf(query)).toBe("?");
+  expect(performance.now() - start).toBeLessThan(100);
+});
+
 test("a tag is a registered-looking label or unknown, never the visitor's own text", () => {
   const source = (query: string) => sourceOf(new URLSearchParams(query));
   expect(source("")).toBe("");
@@ -88,6 +95,13 @@ test("a tag is a registered-looking label or unknown, never the visitor's own te
   expect(parseSource(" Discord ")).toBe("discord");
   expect(source("utm_source=newsletter")).toBe("newsletter");
   expect(source("tag=a&utm_source=b")).toBe("a");
+  // The rest of the address may be in capital letters, and such a value is passed on as well.
+  expect(source("UTM_SOURCE=Newsletter")).toBe("newsletter");
+  expect(source("x=1&TAG=A&utm_source=b")).toBe("a");
+  // Chat apps can make the character after an address part of it.
+  for (const end of [".", ")", "。", "/", "\u200b", "»."]) expect(source(`tag=discord${end}`), end).toBe("discord");
+  expect(source("tag=a-")).toBe("a-");
+  expect(source("tag=.")).toBe("?");
   expect(source("tag=192.0.2.1")).toBe("?");
   expect(source("tag=someone@example.com")).toBe("?");
   expect(source("tag=?")).toBe("?");

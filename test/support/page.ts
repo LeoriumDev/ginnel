@@ -197,6 +197,15 @@ export class Page {
     return sent;
   }
 
+  /** The longest text each field of the form with this button takes, for fields that have a limit. */
+  limits(button: string): Record<string, string> {
+    const { form } = this.#form(button);
+    const fields = ["input", "textarea"].flatMap((tag) => all(form, tag)).map((field) => field.attributes);
+    return Object.fromEntries(
+      fields.flatMap((field) => (field.has("maxlength") ? [[field.get("name") ?? "", field.get("maxlength")!]] : [])),
+    );
+  }
+
   /** Fills in the form that has this button, presses it, and goes where that leads. */
   async press(button: string, values: Values = {}, options: Options = {}): Promise<Page> {
     const { form } = this.#form(button);

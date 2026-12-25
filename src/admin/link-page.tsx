@@ -3,7 +3,6 @@ import { countDaysBetween, dayIn } from "../clicks/day.ts";
 import type { Share, Statistics } from "../clicks/store.ts";
 import { UNKNOWN_SOURCE } from "../clicks/visitor.ts";
 import type { Change, Link } from "../links/store.ts";
-import { LONGEST_NOTE, LONGEST_URL } from "../links/values.ts";
 import type { Settings } from "../settings.ts";
 import { flag, formatCountry, formatMoment, formatNumber, scaleTop, shortDay, toBars } from "./format.ts";
 import { CopyButton, type Message, Page } from "./layout.tsx";
@@ -145,15 +144,7 @@ export const LinkPage: FC<{
               <input type="hidden" name="change_id" value={props.changeId()} />
               <label>
                 Leads to
-                <input
-                  name="url"
-                  value={input.url}
-                  required
-                  maxlength={LONGEST_URL}
-                  inputmode="url"
-                  autocapitalize="none"
-                  spellcheck={false}
-                />
+                <input name="url" value={input.url} required inputmode="url" autocapitalize="none" spellcheck={false} />
               </label>
               <label>
                 Name <small>the old name keeps working</small>
@@ -168,7 +159,7 @@ export const LinkPage: FC<{
               </label>
               <label>
                 Note
-                <textarea name="note" maxlength={LONGEST_NOTE} rows={2}>
+                <textarea name="note" rows={2}>
                   {input.note}
                 </textarea>
               </label>

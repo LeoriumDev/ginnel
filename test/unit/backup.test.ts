@@ -92,6 +92,16 @@ describe("restoring", () => {
     expect(db.prepare("SELECT * FROM changes").all()).toEqual(before);
   });
 
+  test("accepts the changes in any order", () => {
+    const backup = sample(["a", "b"], true);
+    const db = empty();
+    db.exec(toSql({ ...backup, changes: backup.changes.toReversed() }));
+    expect(db.prepare("SELECT name, version FROM links ORDER BY name").all()).toEqual([
+      { name: "new-1", version: 2 },
+      { name: "new-2", version: 2 },
+    ]);
+  });
+
   test("refuses a file whose history was damaged", () => {
     const backup = sample(["a"]);
     backup.changes[1]!.previous_id = id(999);
@@ -232,9 +242,10 @@ describe("the commands", () => {
 
   test("a file with its rows in another order restores as well", async () => {
     const [run2, folder] = [await project(), await mkdtemp(join(tmpdir(), "ginnel-files-"))];
-    const backup = JSON.parse(await readFile("test/compatibility/backup-0.1.json", "utf8")) as { clicks: unknown[] };
+    const backup = JSON.parse(await readFile("test/compatibility/backup-0.1.json", "utf8")) as Backup;
     const path = join(folder, "reversed.json");
-    await writeFile(path, JSON.stringify({ ...backup, clicks: backup.clicks.toReversed() }));
+    const [changes, clicks] = [backup.changes.toReversed(), backup.clicks.toReversed()];
+    await writeFile(path, JSON.stringify({ ...backup, changes, clicks }));
     expect(await run2("restore", path)).toContain("Restored and checked");
   }, 180_000);
 

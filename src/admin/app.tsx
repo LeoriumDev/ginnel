@@ -238,8 +238,9 @@ admin.post("/links", async (c) => {
     ]);
     if (outcome.ok) return c.redirect(savedAddress(input.linkId, "created", input.changeId), 303);
     // After a double click, the first try saved the link under another random name than this one.
-    const saved = random && outcome.reason === "stale" ? await getLink(db, input.linkId) : undefined;
-    if (saved?.change_id === input.changeId && saved.url === destination.url && saved.note === input.note) {
+    const { changes } = random && outcome.reason === "stale" ? await getHistory(db, input.linkId) : { changes: [] };
+    const saved = changes.find((change) => change.id === input.changeId);
+    if (saved?.url === destination.url && saved.note === input.note) {
       return c.redirect(savedAddress(input.linkId, "repeated", input.changeId), 303);
     }
     if (outcome.reason === "stale")
@@ -260,12 +261,14 @@ const LinkQuery = z.object({ range: z.enum(Object.keys(RANGES) as [keyof typeof 
 
 async function linkPage(
   c: Context<Env>,
-  link: Link,
+  known: Link,
   options: { message?: Message; input?: EditInput; status?: 200 | 400 | 409 } = {},
 ) {
   const { db, config, now, newId } = c.env;
   const { range } = LinkQuery.parse(c.req.query());
-  const [history, sources, settings] = await Promise.all([getHistory(db, link.id), listSources(db), readSettings(db)]);
+  const [history, sources, settings] = await Promise.all([getHistory(db, known.id), listSources(db), readSettings(db)]);
+  // The link can have changed since it was first read. The page must not mix two moments.
+  const link = history.link ?? known;
   const today = dayIn(settings.timeZone, now());
   const statistics = await readStatistics(db, link.id, {
     from: range === "all" ? undefined : addDays(today, 1 - Number(range)),
@@ -435,11 +438,11 @@ async function save(c: Context<Env>, link: Link, change: NewChange, message: str
     saved &&
     (input ? sameValues({ ...saved, state: change.values.state }, change.values) : saved.state === change.values.state)
   ) {
-    return linkPage(c, (await getLink(c.env.db, link.id)) ?? link, { message: CHANGED_SINCE, status: 409 });
+    return linkPage(c, link, { message: CHANGED_SINCE, status: 409 });
   }
-  const mine = input ? `\nYour version was:\n${input.name}\n${input.url}\n${input.note}` : "";
-  const current = (await getLink(c.env.db, link.id)) ?? link;
-  return linkPage(c, current, { message: { kind: "problem", text: `${REFUSED["stale"]}${mine}` }, status: 409 });
+  const pass = input?.passAll ? "\nPass on every value visitors add after “?”" : "";
+  const mine = input ? `\nYour version was:\n${input.name}\n${input.url}\n${input.note}${pass}` : "";
+  return linkPage(c, link, { message: { kind: "problem", text: `${REFUSED["stale"]}${mine}` }, status: 409 });
 }
 
 // --- Several links at once

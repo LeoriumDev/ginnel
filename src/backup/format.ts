@@ -1,7 +1,7 @@
 import * as z from "zod";
 import { ID } from "../links/id.ts";
 import { parseName } from "../links/name.ts";
-import { LONGEST_NOTE, LONGEST_URL, sameValues } from "../links/values.ts";
+import { LONGEST_NOTE, LONGEST_URL, VALUES, sameValues } from "../links/values.ts";
 
 /** Every version of Ginnel must read the files of all earlier versions. Raise this only for a new layout. */
 export const BACKUP_VERSION = 1;
@@ -61,7 +61,18 @@ export const TABLES = {
 /** Tables a backup leaves out, each for a reason. A test fails if a new table is in neither list. */
 export const LEFT_OUT = ["links", "names", "requests", "settings"] as const;
 
-/** Writes a backup as SQL for an empty database. Changes come in order, so the triggers accept them. */
+/** SQL that counts links and names that do not match the history. The triggers keep this at zero. */
+export const MISMATCHES = `(
+  (SELECT count(*) FROM changes c
+    WHERE NOT EXISTS (SELECT 1 FROM names n WHERE n.name = c.name AND n.link_id = c.link_id))
+  + (SELECT count(*) FROM changes c
+    WHERE NOT EXISTS (SELECT 1 FROM changes d WHERE d.link_id = c.link_id AND d.version = c.version + 1)
+      AND NOT EXISTS (SELECT 1 FROM links l WHERE l.id = c.link_id AND l.change_id = c.id
+        AND l.version = c.version AND ${VALUES.map((key) => `l.${key} = c.${key}`).join(" AND ")}))
+  + (SELECT count(*) FROM (SELECT name, link_id FROM names EXCEPT SELECT name, link_id FROM changes))
+  + (SELECT count(*) FROM links l WHERE NOT EXISTS (SELECT 1 FROM changes c WHERE c.link_id = l.id)))`;
+
+/** Writes a backup as SQL for an empty database. */
 export function toSql(backup: Backup): string {
   const lines = [
     // Stops the whole file if the database already has links. "RAISE" is only allowed inside triggers.
@@ -73,7 +84,11 @@ export function toSql(backup: Backup): string {
         `INSERT INTO settings (key, value) VALUES (${quote(key)}, ${quote(value)}) ON CONFLICT DO UPDATE SET value = excluded.value;`,
     ),
     ...backup.sources.map((name) => `INSERT OR IGNORE INTO sources (name) VALUES (${quote(name)});`),
-    ...insert("changes", backup.changes),
+    // The triggers accept a change only after the one before it, and the file may have been edited by hand.
+    ...insert(
+      "changes",
+      backup.changes.toSorted((a, b) => a.version - b.version),
+    ),
     ...insert("clicks", backup.clicks),
   ];
   return lines.join("\n") + "\n";

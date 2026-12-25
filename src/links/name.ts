@@ -21,6 +21,12 @@ export function parseName(input: string): { name: string } | { problem: NameProb
   return { name };
 }
 
+/**
+ * Punctuation and invisible characters at the end of a text. Chat apps often make those after an address part of the
+ * link. No name ends with any.
+ */
+export const LOOSE_END = /[\p{P}\p{Z}\p{Cf}<>|`]+$/u;
+
 /** Whether a visitor used the plain address or the one inside a QR code. */
 export type Via = "link" | "qr";
 
@@ -34,8 +40,7 @@ export function readPath(pathname: string): { name: string; via: Via } | undefin
   } catch {
     return undefined;
   }
-  // Chat apps often make the punctuation or invisible characters after an address part of the link. No name ends with any.
-  path = path.slice(1).replace(/[\p{P}\p{Z}\p{Cf}<>|`]+$/u, "");
+  path = path.slice(1).replace(LOOSE_END, "");
   const via: Via = path.startsWith("q/") ? "qr" : "link";
   const result = parseName(via === "qr" ? path.slice(2) : path);
   return "name" in result ? { name: result.name, via } : undefined;

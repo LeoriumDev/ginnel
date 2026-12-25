@@ -57,6 +57,7 @@ if (all) {
 
 // When the login has ended, Cloudflare Access answers a form with a redirect to its login page. Chrome refuses to follow
 // it, because the page's rules allow forms to go to this site only. The page then stays as it is and says nothing.
+// The login can also end just after saving, so this cannot promise that nothing was saved. Sending a form twice is safe.
 let sent;
 document.addEventListener("submit", (event) => (sent = event.target));
 document.addEventListener("securitypolicyviolation", (event) => {
@@ -69,7 +70,7 @@ document.addEventListener("securitypolicyviolation", (event) => {
   message.role = "alert";
   const login = document.createElement("a");
   Object.assign(login, { href: "/", target: "_blank", textContent: "Log in" });
-  message.append("Your login has ended. Nothing was saved, but what you typed is still here. ", login);
+  message.append("Your login ended before this was confirmed as saved. What you typed is still here. ", login);
   message.append(" in a new tab, then come back and press the button again.");
   // An open popover covers the rest of the page.
   (sent.matches(":popover-open") ? sent : document.querySelector("main")).prepend(message);

@@ -4,7 +4,7 @@ import { type NewChange, saveChanges } from "../../src/links/store.ts";
 import type { Values } from "../../src/links/values.ts";
 import { withFault } from "../support/faults.ts";
 import { Page } from "../support/page.ts";
-import { create, edit, open, row, setState } from "../support/site.ts";
+import { adminPost, create, edit, open, row, setState } from "../support/site.ts";
 
 // Everything here goes through the pages: forms are read from the HTML, filled in and sent as they are.
 
@@ -56,9 +56,77 @@ describe("a new link", () => {
       note: "keep",
     });
   });
+
+  test("a pasted text that is too long is refused, not cut off", async () => {
+    const [url, note] = [`https://example.com/?${"a".repeat(4070)}&id=42`, "n".repeat(1001)];
+    const blank = await Page.open("/");
+    const existing = await Page.open(
+      `/links/${(await blank.press("Create link", { url: "example.com" })).path.slice(7, 43)}`,
+    );
+    // Browsers silently keep only the first part of a pasted text if the field has a limit.
+    for (const [page, button] of [
+      [blank, "Create link"],
+      [existing, "Save changes"],
+    ] as const) {
+      expect(page.limits(button)).not.toHaveProperty("url");
+      expect(page.limits(button)).not.toHaveProperty("note");
+      const long = await page.press(button, { url });
+      expect([long.status, long.message()]).toEqual([400, expect.stringContaining("too long")]);
+      expect(Object.fromEntries(long.fields(button))["url"]).toBe(url);
+      expect((await page.press(button, { url: "example.com", note })).message()).toContain("at most 1,000");
+    }
+  });
+
+  test("sent again after the link was edited, it does not make a second link", async () => {
+    const random = (byte: number) => ({ world: { randomBytes: (count: number) => new Uint8Array(count).fill(byte) } });
+    const page = await Page.open("/");
+    // The answer to the first try is lost, and another tab edits the link before the second.
+    const sent = page.fields("Create link", { url: "https://example.com/book", note: "mine" });
+    await adminPost("/links", sent, random(8));
+    await edit(await row(Object.fromEntries(sent)["link_id"]!), { note: "edited" });
+    const again = await page.press("Create link", { url: "https://example.com/book", note: "mine" }, random(9));
+    expect(again.message()).toContain("This change was saved, but the link was changed again");
+    // A used form with other values is still a mistake.
+    const other = await page.press("Create link", { url: "https://example.com/other" }, random(9));
+    expect([other.status, other.message()]).toEqual([409, expect.stringContaining("already used")]);
+    expect(await states()).toEqual({ bbbbbb: "active" });
+  });
 });
 
 describe("the page of one link", () => {
+  test("after a conflict it repeats every value that was not saved", async () => {
+    const link = await create("arch");
+    const old = await Page.open(`/links/${link.id}`);
+    await edit(link, { note: "newer" });
+    const mine = { name: "mine", url: "https://example.com/mine", note: "my note" };
+    const refused = await old.press("Save changes", { ...mine, pass_all: true });
+    expect(refused.message()).toContain(
+      "Your version was: mine https://example.com/mine my note Pass on every value visitors add after “?”",
+    );
+    expect((await old.press("Save changes", mine)).message()).not.toContain("Pass on every value");
+  });
+
+  test("shows a link and its history as they were at the same moment", async () => {
+    const link = await create("arch");
+    const saved = (await setState(link, "blocked")).headers.get("location")!;
+    // Another tab unblocks the link while this page is being made.
+    let once = async () => {
+      once = async () => {};
+      await setState(await row(link.id), "active");
+    };
+    const db = {
+      prepare: (sql: string) => env.DB.prepare(sql),
+      batch: async (statements: D1PreparedStatement[]) => {
+        await once();
+        return env.DB.batch(statements);
+      },
+    } as unknown as D1Database;
+    const page = await Page.open(saved, { db });
+    expect(page.rows("history")[0]?.at(-1)).toBe("Active");
+    expect(page.each("span", "badge")).toEqual([]);
+    expect(page.message()).toContain("the link was changed again since");
+  });
+
   test("every button does what it says", async () => {
     const link = await create("arch");
     let page = await Page.open(`/links/${link.id}`);
@@ -463,6 +531,10 @@ describe("the list", () => {
       "https://go.localhost/q/docs/setup",
     ])
       expect(await found(text), text).toContain(setup);
+    // "q" is no name, but the start of some.
+    await create("quick", "https://example.com/2");
+    for (const text of ["/q", "go.localhost/q", "https://go.localhost/q"])
+      expect(await found(text), text).toEqual(["quick example.com/2"]);
     expect(await found("/docs")).toEqual([setup, "other example.org/docs"]);
     expect(await found("go.localhost/docs/setup")).toEqual([setup]);
   });
@@ -470,6 +542,7 @@ describe("the list", () => {
   test("finds a destination as it was typed, although it is saved in another spelling", async () => {
     await create("wiki", "https://zh.wikipedia.org/wiki/捷運#路線");
     await create("german", "https://münchen.example/Straße?a=ü");
+    await create("quote", "https://example.com?ref=it's|here");
     await create("other", "https://example.com/");
     for (const [text, name] of [
       ["捷運", "wiki"],
@@ -478,6 +551,8 @@ describe("the list", () => {
       ["münchen", "german"],
       ["münchen.example/Straße", "german"],
       ["https://münchen.example/Straße?a=ü", "german"],
+      ["https://example.com?ref=it's|here", "quote"],
+      ["HTTPS://Example.com?ref", "quote"],
     ] as const) {
       const page = await (await Page.open("/")).press("Search", { text });
       expect(
@@ -485,10 +560,10 @@ describe("the list", () => {
         text,
       ).toEqual([name]);
     }
-    for (const text of ["東京", "%", "//", "http://", "\0", "\ud800"]) {
+    for (const text of ["東京", "。", "\0", "\ud800", "https://東京", "/"]) {
       const page = await (await Page.open("/")).press("Search", { text });
       expect(page.status, text).toBe(200);
-      expect(page.text, text).not.toContain("wiki 捷");
+      if (text !== "/") expect(page.text, text).toContain("No links match");
     }
   });
 

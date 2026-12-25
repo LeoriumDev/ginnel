@@ -18,7 +18,7 @@ export default {
     const forwarded = new Request(`https://${url.hostname}${url.pathname}${url.search}`, request);
     forwarded.headers.set("cf-access-jwt-assertion", await sign());
     if (origin === url.origin) forwarded.headers.set("origin", `https://${url.hostname}`);
-    return handle(forwarded, env, execution, {
+    const response = await handle(forwarded, env, execution, {
       now: () => new Date(),
       random: Math.random,
       randomBytes: (count) => crypto.getRandomValues(new Uint8Array(count)),
@@ -26,5 +26,9 @@ export default {
       keys: () => keys,
       patience: 5000,
     });
+    if (!response.headers.get("content-type")?.startsWith("text/html")) return response;
+    // Without this, "Open" and "Copy" on the admin page would lead to an address that does not work here.
+    const page = await response.text();
+    return new Response(page.replaceAll(`https://${env.LINK_HOST}/`, `http://${env.LINK_HOST}:${url.port}/`), response);
   },
 } satisfies ExportedHandler<Env>;

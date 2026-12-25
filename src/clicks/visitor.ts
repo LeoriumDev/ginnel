@@ -1,4 +1,5 @@
 import { isbot } from "isbot";
+import { LOOSE_END } from "../links/name.ts";
 
 /** Who probably made a request. Only "person" counts as a click; the others are shown separately. */
 export type Kind = "person" | "preview" | "bot" | "prefetch";
@@ -32,9 +33,13 @@ export function countryOf(request: Request): string {
 
 /** The owner's label for where a link was shared: "?tag=discord", or "?utm_source=discord". */
 export function sourceOf(query: URLSearchParams): string {
-  const label = (query.get("tag") ?? query.get("utm_source") ?? "").trim().toLowerCase();
+  // Names may be in capital letters, as everywhere else in a short address.
+  const valueOf = (name: string) => [...query].find(([key]) => key.toLowerCase() === name)?.[1];
+  const label = (valueOf("tag") ?? valueOf("utm_source") ?? "").trim().toLowerCase();
   if (label === "") return "";
-  return parseSource(label) ?? UNKNOWN_SOURCE;
+  // Far longer than any label. Searching through long nonsense would take seconds.
+  if (label.length > 100) return UNKNOWN_SOURCE;
+  return parseSource(label) ?? parseSource(label.replace(LOOSE_END, "")) ?? UNKNOWN_SOURCE;
 }
 
 /** Stands for every tag the owner did not register. Not a possible label, so it cannot be faked. */

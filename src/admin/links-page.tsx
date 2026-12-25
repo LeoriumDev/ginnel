@@ -1,6 +1,6 @@
 import type { FC } from "hono/jsx";
 import { type Link, PAGE_SIZE, type Search } from "../links/store.ts";
-import { LONGEST_NOTE, LONGEST_URL, type State } from "../links/values.ts";
+import { LONGEST_URL, type State } from "../links/values.ts";
 import { formatDate, formatNumber } from "./format.ts";
 import { CopyButton, Bars, type Message, Name, Page } from "./layout.tsx";
 
@@ -75,6 +75,7 @@ export const LinksPage: FC<{
         <h2>New link</h2>
         <input type="hidden" name="link_id" value={input.linkId} />
         <input type="hidden" name="change_id" value={input.changeId} />
+        {/* No "maxlength": browsers silently cut a pasted text off there, and the link would lead somewhere else. */}
         <label>
           Where should it lead?
           <input
@@ -82,7 +83,6 @@ export const LinksPage: FC<{
             value={input.url}
             required
             autofocus
-            maxlength={LONGEST_URL}
             inputmode="url"
             autocapitalize="none"
             autocomplete="off"
@@ -106,7 +106,7 @@ export const LinksPage: FC<{
         </label>
         <label>
           Note <small>only you see it</small>
-          <input name="note" value={input.note} maxlength={LONGEST_NOTE} autocomplete="off" />
+          <input name="note" value={input.note} autocomplete="off" />
         </label>
         <div class="buttons">
           {props.formOpen ? (

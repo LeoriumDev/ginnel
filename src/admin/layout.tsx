@@ -17,16 +17,17 @@ export interface Message {
  * Browsers keep the style and the script for a year, so their address has to change whenever their content does.
  * A test says what to write here.
  */
-export const FILES_VERSION = "487e4105d6";
+export const FILES_VERSION = "fbaca5a4fd";
 
 /**
- * Tells the browser which pages to load before they are clicked. Tabs load at once, other pages when the mouse rests on
- * their link. Loading one of Ginnel's pages never changes anything, but loading Cloudflare's log out page logs you out,
+ * Tells the browser which pages to load before they are clicked. The tabs of the list load at once, other pages when the
+ * mouse rests on their link. The ranges of a link's statistics never do: each reads all clicks again, and a busy link
+ * would use up the database's daily limit. Loading one of Ginnel's pages never changes anything, but loading Cloudflare's log out page logs you out,
  * so it is left out. Browsers that do not know these rules ignore them.
  */
 const LOAD_EARLY = JSON.stringify({
   prerender: [
-    { where: { selector_matches: ".segments a:not([aria-current])" }, eagerness: "immediate" },
+    { where: { selector_matches: ".toolbar .segments a:not([aria-current])" }, eagerness: "immediate" },
     {
       where: {
         and: [

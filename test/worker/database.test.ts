@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as fc from "fast-check";
-import { type Backup, LEFT_OUT, TABLES, rowsWritten, toSql } from "../../src/backup/format.ts";
+import { type Backup, LEFT_OUT, MISMATCHES, TABLES, rowsWritten, toSql } from "../../src/backup/format.ts";
 import { FOR_LINKS } from "../../src/complete.ts";
 import { parseName } from "../../src/links/name.ts";
 import { LOOKUP } from "../../src/redirect/visit.ts";
@@ -149,6 +149,18 @@ test("the database and the program allow the same names", async () => {
       .then(() => "", String);
     expect(outcome.includes("ginnel:name"), name).toBe(!allowed);
   }
+});
+
+test("checking a restored link reads as many rows as it has names, not their square", async () => {
+  const names = 200;
+  await env.DB.batch(
+    Array.from({ length: names }, (_, i) =>
+      env.DB.prepare(change("INSERT", 800, i + 1, 9001 + i, i === 0 ? null : 9000 + i, { name: `n${i}` })),
+    ),
+  );
+  const { meta, results } = await env.DB.prepare(`SELECT ${MISMATCHES} AS wrong`).all();
+  expect(results).toEqual([{ wrong: 0 }]);
+  expect(meta.rows_read).toBeLessThan(names * 20);
 });
 
 test("opening a link reads a fixed number of rows, however many links there are", async () => {

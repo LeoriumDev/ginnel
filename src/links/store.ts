@@ -97,13 +97,18 @@ export async function getLinks(db: D1Database, ids: readonly string[]): Promise<
   return results;
 }
 
-/** Everything the link page shows about one link's past, newest first. */
-export async function getHistory(db: D1Database, id: string): Promise<{ changes: Change[]; names: string[] }> {
-  const [changes, names] = await db.batch([
+/** A link and its past, newest first, all as they were at one moment. */
+export async function getHistory(
+  db: D1Database,
+  id: string,
+): Promise<{ link: Link | undefined; changes: Change[]; names: string[] }> {
+  const [link, changes, names] = await db.batch([
+    db.prepare("SELECT * FROM links WHERE id = ?1").bind(id),
     db.prepare("SELECT * FROM changes WHERE link_id = ?1 ORDER BY version DESC LIMIT 100").bind(id),
     db.prepare("SELECT DISTINCT name FROM changes WHERE link_id = ?1").bind(id),
   ]);
   return {
+    link: link?.results[0] as Link | undefined,
     changes: (changes?.results ?? []) as unknown as Change[],
     names: ((names?.results ?? []) as { name: string }[]).map((row) => row.name),
   };

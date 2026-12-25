@@ -95,7 +95,7 @@ test("a mistake keeps what was typed and says what to do", async ({ page, javaSc
   await check(page, javaScriptEnabled);
 });
 
-test("after the login ended, a form says that nothing was saved and can be sent again", async ({
+test("after the login ended, a form says so, keeps what was typed and can be sent again", async ({
   page,
   context,
   javaScriptEnabled,
@@ -109,7 +109,7 @@ test("after the login ended, a form says that nothing was saved and can be sent 
   await page.getByLabel("Leads to").fill("https://example.com/typed");
   await page.getByRole("button", { name: "Save changes" }).click();
   if (javaScriptEnabled) {
-    await expect(page.getByRole("alert")).toContainText("Nothing was saved");
+    await expect(page.getByRole("alert")).toContainText("ended before this was confirmed as saved");
     // On a phone the menu covers the top of the page.
     await page.getByRole("link", { name: "Log in" }).click({ trial: true });
     await expect(page.getByRole("status"), "the old message is gone").toHaveCount(0);
@@ -203,7 +203,12 @@ test("copying an address", async ({ page, context, javaScriptEnabled }) => {
   await create(page, name, "https://example.com/");
   await page.getByRole("button", { name: "Copy the short link" }).click();
   await expect(page.getByRole("button", { name: "Copied" })).toHaveText("Copied");
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`https://go.localhost/${name}`);
+  const { port } = new URL(page.url());
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  // On this computer the addresses have another protocol and a port, so that they work here.
+  expect(copied).toBe(`http://go.localhost:${port}/${name}`);
+  expect((await page.request.get(copied, { maxRedirects: 0 })).status()).toBe(302);
+  await expect(page.getByRole("link", { name: "Open" })).toHaveAttribute("href", copied);
 });
 
 test("a refused copy does not say it worked", async ({ page, javaScriptEnabled }) => {
@@ -256,21 +261,31 @@ test("sources, settings, statistics and pages that do not exist", async ({ page,
   await check(page, javaScriptEnabled);
 });
 
-test("pointing at log out does not log out", async ({ page, javaScriptEnabled, isMobile }) => {
-  await page.goto("/");
+test("pointing at log out does not log out, and long statistics are not loaded early", async ({
+  page,
+  javaScriptEnabled,
+  isMobile,
+}) => {
+  await create(page, unique(), "https://example.com/");
   const logOut = page.getByRole("link", { name: "Log out" });
   // Other pages load as soon as the mouse rests on their link. A phone has no mouse.
   if (javaScriptEnabled && !isMobile) {
     const loaded: string[] = [];
     const browser = await page.context().newCDPSession(page);
-    browser.on("Preload.prefetchStatusUpdated", ({ key }) => loaded.push(new URL(key.url).pathname));
-    browser.on("Preload.prerenderStatusUpdated", ({ key }) => loaded.push(new URL(key.url).pathname));
+    browser.on("Preload.prefetchStatusUpdated", ({ key }) => loaded.push(key.url));
+    browser.on("Preload.prerenderStatusUpdated", ({ key }) => loaded.push(key.url));
     await browser.send("Preload.enable");
+    // The rules only run once per page, so it is opened again now that they are watched.
+    await page.reload();
+    await page.getByRole("link", { name: "All time" }).hover();
+    await page.waitForTimeout(1000);
     await logOut.hover();
     await page.waitForTimeout(1000);
     await page.getByRole("link", { name: "Sources" }).hover();
-    await expect.poll(() => loaded).toContain("/sources");
-    expect(loaded).not.toContain("/cdn-cgi/access/logout");
+    await expect.poll(() => loaded.join()).toContain("/sources");
+    expect(loaded.join()).not.toContain("/cdn-cgi/access/logout");
+    // Each of these would read all clicks of the link again, and a day has a limit for that.
+    expect(loaded.join()).not.toContain("range=");
   }
   await logOut.click();
   await expect(page).toHaveURL(/\/cdn-cgi\/access\/logout$/);

@@ -2,8 +2,7 @@ import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { parseArgs, promisify } from "node:util";
 import { LINKS_COMPLETE } from "../src/complete.ts";
-import { VALUES } from "../src/links/values.ts";
-import { BACKUP_VERSION, Backup, TABLES } from "../src/backup/format.ts";
+import { BACKUP_VERSION, Backup, MISMATCHES, TABLES } from "../src/backup/format.ts";
 
 const run = promisify(execFile);
 const ROWS_PER_READ = 5000;
@@ -95,20 +94,8 @@ export async function hasAllRules(target: Target): Promise<boolean> {
   return row?.["complete"] === 1;
 }
 
-/** Counts links and names that do not match the history. The triggers keep this at zero. */
 export async function countMismatches(target: Target): Promise<number> {
-  const [row] = await query(
-    target,
-    `SELECT (SELECT count(*) FROM changes c
-             WHERE NOT EXISTS (SELECT 1 FROM names n WHERE n.name = c.name AND n.link_id = c.link_id))
-          + (SELECT count(*) FROM changes c
-             WHERE NOT EXISTS (SELECT 1 FROM changes d WHERE d.link_id = c.link_id AND d.version = c.version + 1)
-               AND NOT EXISTS (SELECT 1 FROM links l WHERE l.id = c.link_id AND l.change_id = c.id
-                 AND l.version = c.version AND ${VALUES.map((key) => `l.${key} = c.${key}`).join(" AND ")}))
-          + (SELECT count(*) FROM names n
-             WHERE NOT EXISTS (SELECT 1 FROM changes c WHERE c.name = n.name AND c.link_id = n.link_id))
-          + (SELECT count(*) FROM links l WHERE NOT EXISTS (SELECT 1 FROM changes c WHERE c.link_id = l.id)) AS wrong`,
-  );
+  const [row] = await query(target, `SELECT ${MISMATCHES} AS wrong`);
   return Number(row?.["wrong"]);
 }
 

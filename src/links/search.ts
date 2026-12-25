@@ -15,14 +15,21 @@ export function spellings(text: string, linkHost: string): Spellings {
   // Half of a surrogate pair cannot be encoded.
   const typed = text.toWellFormed().toLowerCase();
   const path = text.toWellFormed().replace(/[^!-~]+/g, encodeURIComponent);
-  const url = /^[!-~]*$/.test(text) ? null : URL.parse(/^https?:\/\//i.test(text) ? text : `https://${text}`);
-  const host = url?.href.replace(/^https?:\/\//, "").replace(/^([^/]*)\/$/, "$1");
-  return { name: nameIn(typed, linkHost) ?? typed, path: path.toLowerCase(), host: (host ?? path).toLowerCase() };
+  const complete = /^https?:\/\//i.test(text);
+  // Plain ASCII that is only part of an address is saved as it is typed.
+  const url = complete || path !== text ? URL.parse(complete ? text : `https://${text}`) : null;
+  // Some signs become a full stop in a hostname, which every address has.
+  const known = url !== null && /[a-z0-9]/.test(url.hostname);
+  const host = known ? url.href.replace(/^https?:\/\//, "").replace(/^([^/]*)\/$/, "$1") : path;
+  return { name: nameIn(typed, linkHost) ?? typed, path: path.toLowerCase(), host: host.toLowerCase() };
 }
 
 /** The name in "/docs/setup" or "https://go.example.com/docs/setup?tag=discord", as the pages show and copy it. */
 function nameIn(text: string, linkHost: string): string | undefined {
   const address = text.replace(/^https?:\/\//, "");
   const path = address.startsWith(`${linkHost}/`) ? address.slice(linkHost.length) : text;
-  return path.startsWith("/") ? readPath(path.replace(/[?#].*$/s, ""))?.name : undefined;
+  if (!path.startsWith("/")) return undefined;
+  const place = path.replace(/[?#].*$/s, "");
+  // "/q" is no name, but the start of some.
+  return readPath(place)?.name ?? place.slice(1);
 }
