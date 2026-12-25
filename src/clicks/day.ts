@@ -29,6 +29,11 @@ export function addDays(day: string, count: number): string {
   return new Date(Date.parse(`${day}T00:00:00Z`) + count * 86_400_000).toISOString().slice(0, 10);
 }
 
+/** How many days there are from one day to another, both included. */
+export function countDaysBetween(from: string, to: string): number {
+  return (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
+}
+
 export function isTimeZone(name: string): boolean {
   try {
     formatterFor(name);

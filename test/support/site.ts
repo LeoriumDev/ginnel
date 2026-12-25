@@ -67,16 +67,18 @@ export async function adminPost(
 }
 
 /** Creates a link through the real form and returns its row. */
-export async function create(name: string, url = "https://example.com/", fields: Record<string, string> = {}) {
+export async function create(
+  name: string,
+  url = "https://example.com/",
+  fields: Record<string, string> = {},
+  options: Options = {},
+) {
   const linkId = crypto.randomUUID();
-  const response = await adminPost("/links", {
-    link_id: linkId,
-    change_id: crypto.randomUUID(),
-    name,
-    url,
-    note: "",
-    ...fields,
-  });
+  const response = await adminPost(
+    "/links",
+    { link_id: linkId, change_id: crypto.randomUUID(), name, url, note: "", ...fields },
+    options,
+  );
   if (response.status !== 303)
     throw new Error(`Creating ${name} answered ${response.status}: ${await response.text()}`);
   return row(linkId);

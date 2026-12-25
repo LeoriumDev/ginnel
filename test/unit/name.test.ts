@@ -48,7 +48,23 @@ describe("paths visitors open", () => {
     fc.assert(
       fc.property(
         name,
-        fc.constantFrom("", "/", ").", "!!!", "//", ".", ",", ")", "。", "%20", "」", "/."),
+        fc.constantFrom(
+          "",
+          "/",
+          ").",
+          "!!!",
+          "//",
+          ".",
+          ",",
+          ")",
+          "。",
+          "%20",
+          "」",
+          "/.",
+          "\u200b",
+          "\u200e.",
+          "\u2060",
+        ),
         fc.boolean(),
         fc.boolean(),
         (value, end, capitals, qr) => {

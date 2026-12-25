@@ -37,8 +37,8 @@ async function target(page: Page, name: string): Promise<[number, string | undef
 
 async function check(page: Page, javaScriptEnabled: boolean): Promise<void> {
   if (!javaScriptEnabled) return;
-  // The contrast check skips single characters, so a small number would hide a colour that is too faint.
-  await page.locator(".count").evaluateAll((counts) => counts.forEach((count) => (count.textContent = "10")));
+  // The contrast check skips single characters, and a small number would also hide a row that is too narrow.
+  await page.locator(".count").evaluateAll((counts) => counts.forEach((count) => (count.textContent = "1,234")));
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(
     violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.html).join(" | ")}`),
@@ -48,6 +48,12 @@ async function check(page: Page, javaScriptEnabled: boolean): Promise<void> {
     await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
     "scrolls sideways",
   ).toBeLessThanOrEqual(0);
+  expect(
+    await page
+      .locator(".segments")
+      .evaluateAll((rows) => rows.filter((row) => row.scrollWidth > row.clientWidth).map((row) => row.ariaLabel)),
+    "tabs stick out of their row",
+  ).toEqual([]);
 }
 
 test("the life of a link", async ({ page, javaScriptEnabled }) => {
@@ -87,6 +93,54 @@ test("a mistake keeps what was typed and says what to do", async ({ page, javaSc
   await expect(page.getByRole("alert")).toContainText("http:// or https://");
   await expect(page.getByRole("form", { name: "New link" }).getByLabel("Note")).toHaveValue("still here");
   await check(page, javaScriptEnabled);
+});
+
+test("after the login ended, a form says that nothing was saved and can be sent again", async ({
+  page,
+  context,
+  javaScriptEnabled,
+}) => {
+  const name = unique();
+  await create(page, name, "https://example.com/");
+  const { origin } = new URL(page.url());
+  // The browser reports the redirect it refused.
+  const refused = /Content Security Policy directive: "form-action 'self'"/;
+  await context.addCookies([{ name: "login", value: "ended", url: origin }]);
+  await page.getByLabel("Leads to").fill("https://example.com/typed");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  if (javaScriptEnabled) {
+    await expect(page.getByRole("alert")).toContainText("Nothing was saved");
+    // On a phone the menu covers the top of the page.
+    await page.getByRole("link", { name: "Log in" }).click({ trial: true });
+    await expect(page.getByRole("status"), "the old message is gone").toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Log in" })).toHaveAttribute("target", "_blank");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByRole("alert")).toHaveCount(1);
+    await check(page, javaScriptEnabled);
+  }
+  await expect(page.getByLabel("Leads to")).toHaveValue("https://example.com/typed");
+  await context.clearCookies({ name: "login" });
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("status")).toContainText("Changes saved.");
+  expect(await target(page, name)).toEqual([302, "https://example.com/typed"]);
+
+  await page.goto("/");
+  await openNew(page);
+  await page.getByLabel("Where should it lead?").fill("https://example.com/typed");
+  await context.addCookies([{ name: "login", value: "ended", url: origin }]);
+  await page.getByRole("button", { name: "Create link" }).click();
+  if (javaScriptEnabled) await expect(page.getByRole("alert")).toBeInViewport();
+  await expect(page.getByLabel("Where should it lead?")).toHaveValue("https://example.com/typed");
+
+  // A search has nothing to lose, so it leads to the login page.
+  if (javaScriptEnabled) {
+    await page.keyboard.press("Escape");
+    await page.getByPlaceholder("Search").fill(name);
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/^http:\/\/login\.localhost:/);
+  }
+  await expect.poll(() => problems.some((problem) => refused.test(problem))).toBe(true);
+  problems = problems.filter((problem) => !refused.test(problem));
 });
 
 test("the form for a new link closes and keeps what was typed", async ({ page }) => {

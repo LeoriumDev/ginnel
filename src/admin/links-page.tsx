@@ -133,7 +133,7 @@ export const LinksPage: FC<{
         <form method="get" action="/" class="search" role="search">
           <label>
             <span class="hidden">Search</span>
-            <input type="search" name="text" value={search.text} placeholder="Search" />
+            <input type="search" name="text" value={search.text} maxlength={LONGEST_URL} placeholder="Search" />
           </label>
           <label>
             <span class="hidden">Sort by</span>

@@ -34,8 +34,8 @@ export function readPath(pathname: string): { name: string; via: Via } | undefin
   } catch {
     return undefined;
   }
-  // Chat apps often make the punctuation after an address part of the link. No name ends with any.
-  path = path.slice(1).replace(/[\p{P}\p{Z}<>|`]+$/u, "");
+  // Chat apps often make the punctuation or invisible characters after an address part of the link. No name ends with any.
+  path = path.slice(1).replace(/[\p{P}\p{Z}\p{Cf}<>|`]+$/u, "");
   const via: Via = path.startsWith("q/") ? "qr" : "link";
   const result = parseName(via === "qr" ? path.slice(2) : path);
   return "name" in result ? { name: result.name, via } : undefined;

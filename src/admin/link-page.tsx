@@ -1,4 +1,5 @@
 import type { Child, FC } from "hono/jsx";
+import { countDaysBetween, dayIn } from "../clicks/day.ts";
 import type { Share, Statistics } from "../clicks/store.ts";
 import { UNKNOWN_SOURCE } from "../clicks/visitor.ts";
 import type { Change, Link } from "../links/store.ts";
@@ -73,7 +74,7 @@ export const LinkPage: FC<{
 
       <div class="columns">
         <section class="clicks" aria-labelledby="clicks">
-          <Numbers statistics={props.statistics} settings={settings} link={link}>
+          <Numbers statistics={props.statistics} range={props.range} settings={settings} link={link}>
             <div class="heading">
               <h2 id="clicks">Clicks</h2>
               <nav class="segments" aria-label="Range">
@@ -270,7 +271,9 @@ const KIND_LABEL: Record<string, string> = {
 const VIA_LABEL: Record<string, string> = { link: "Short link", qr: "QR address" };
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
-const Numbers: FC<{ statistics: Statistics; settings: Settings; link: Link; children?: Child }> = (props) => {
+const Numbers: FC<{ statistics: Statistics; range: Range; settings: Settings; link: Link; children?: Child }> = (
+  props,
+) => {
   const { statistics, settings, link } = props;
   const machines = statistics.others.reduce((sum, row) => sum + row.clicks, 0);
   return (
@@ -280,7 +283,11 @@ const Numbers: FC<{ statistics: Statistics; settings: Settings; link: Link; chil
         {settings.statistics === "off" && (
           <p class="hint">Counting is turned off in the settings. These are older numbers.</p>
         )}
-        <Metrics statistics={statistics} />
+        <Metrics
+          statistics={statistics}
+          range={props.range}
+          created={dayIn(settings.timeZone, new Date(link.created_at))}
+        />
         {statistics.clicks === 0 ? (
           <p class="hint">Once people open the link, their days, countries and devices appear here.</p>
         ) : (
@@ -351,11 +358,15 @@ const Numbers: FC<{ statistics: Statistics; settings: Settings; link: Link; chil
 };
 
 /** The total, and beside it what stands out in the range. */
-const Metrics: FC<{ statistics: Statistics }> = ({ statistics }) => {
-  const { clicks, days } = statistics;
+const Metrics: FC<{ statistics: Statistics; range: Range; created: string }> = ({ statistics, range, created }) => {
+  const { clicks, days, from, to } = statistics;
   const best = days.reduce((most, day) => (day.clicks > most.clicks ? day : most), { value: "", clicks: 0 });
   const qr = statistics.vias.find((row) => row.value === "qr")?.clicks ?? 0;
-  const average = clicks / Math.max(days.length, 1);
+  // Days before the link existed would make the average too low. "All time" starts with the first click, not with the link.
+  const start = range === "all" || created > from ? created : from;
+  // After the time zone was moved, the first click can belong to a day before the link's.
+  const first = days.find((day) => day.clicks > 0)?.value ?? start;
+  const average = clicks / countDaysBetween(first < start ? first : start, to);
   return (
     <div class="metrics">
       <p class="total">

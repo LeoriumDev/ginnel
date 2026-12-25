@@ -14,6 +14,7 @@ import {
   type Link,
   type NewChange,
   SORTS,
+  PAGE_SIZE,
   type Search,
   getHistory,
   getLink,
@@ -22,7 +23,7 @@ import {
   searchLinks,
 } from "../links/store.ts";
 import { makeCode, toPng, toSvg } from "../qr/qr.ts";
-import { LONGEST_NOTE, VALUES, type Values, sameValues } from "../links/values.ts";
+import { LONGEST_NOTE, LONGEST_URL, VALUES, type Values, sameValues } from "../links/values.ts";
 import { SETTING_KEYS, readSettings, saveSettings, toValues } from "../settings.ts";
 import { requestsToday } from "../usage.ts";
 import type { Message } from "./layout.tsx";
@@ -133,7 +134,7 @@ admin.use(async (c, next) => {
 // --- All links
 
 const SearchQuery = z.object({
-  text: text(200).catch(""),
+  text: text(LONGEST_URL).catch(""),
   state: z.enum(["active", "deleted", "blocked"]).catch("active"),
   sort: z.enum(Object.keys(SORTS) as [keyof typeof SORTS]).catch("newest"),
   page: z.coerce.number().int().min(1).max(100_000).catch(1),
@@ -144,12 +145,17 @@ async function linksPage(
   options: { message?: Message; input?: NewLinkInput; status?: 200 | 400 | 409 } = {},
 ) {
   const { db, now, config, newId } = c.env;
-  const search: Search = SearchQuery.parse(c.req.query());
-  const [{ links, total, counts }, settings, requests] = await Promise.all([
-    searchLinks(db, search),
+  let search: Search = SearchQuery.parse(c.req.query());
+  let [{ links, total, counts }, settings, requests] = await Promise.all([
+    searchLinks(db, search, config.LINK_HOST),
     readSettings(db),
     requestsToday(db, now()),
   ]);
+  if (links.length === 0 && total > 0) {
+    // The address names a page after the last one, for example because links on it were deleted.
+    search = { ...search, page: Math.ceil(total / PAGE_SIZE) };
+    ({ links, total, counts } = await searchLinks(db, search, config.LINK_HOST));
+  }
   const today = dayIn(settings.timeZone, now());
   const week = [-6, -5, -4, -3, -2, -1, 0].map((offset) => addDays(today, offset));
   const clicks = await countDays(
@@ -183,6 +189,13 @@ function done(c: Context<Env>): Message | undefined {
 }
 
 admin.get("/", (c) => linksPage(c));
+
+// These addresses only take forms. After a login that ended, Cloudflare Access leads back to them without the form.
+for (const address of ["/links", "/bulk", "/bulk/confirm"]) admin.get(address, (c) => c.redirect("/", 303));
+admin.get("/links/:id/state", async (c) => {
+  const link = await wantedLink(c);
+  return link ? c.redirect(`/links/${link.id}`, 303) : c.notFound();
+});
 
 const NewLink = z.object({ link_id: id, change_id: id, url: z.string(), name: z.string(), note });
 

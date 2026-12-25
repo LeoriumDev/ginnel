@@ -1233,6 +1233,7 @@ meter:-moz-meter-sub-sub-optimum::-moz-meter-bar {
     width: auto;
   }
   .segments {
+    flex-wrap: wrap;
     max-width: 100%;
   }
   .segments a {
@@ -1387,5 +1388,8 @@ meter:-moz-meter-sub-sub-optimum::-moz-meter-bar {
   .side nav a,
   .who > * {
     padding-inline: 0.45rem;
+  }
+  .segments a {
+    padding-inline: 0.4rem;
   }
 }

@@ -1,4 +1,5 @@
 import { LINKS_COMPLETE } from "../complete.ts";
+import { spellings } from "./search.ts";
 import { type State, VALUES, type Values } from "./values.ts";
 
 export interface Link extends Values {
@@ -128,18 +129,21 @@ export const PAGE_SIZE = 50;
 export async function searchLinks(
   db: D1Database,
   search: Search,
+  linkHost: string,
 ): Promise<{ links: Link[]; total: number; counts: Record<State, number> }> {
   // An old name finds its link as well. SQLite only lowers a to z, so notes are also compared as typed.
   const matches = `
-    (?1 = '' OR instr(lower(url), ?1) OR instr(lower(note), ?1) OR instr(note, ?2)
-      OR EXISTS (SELECT 1 FROM names WHERE link_id = links.id AND instr(names.name, ?1)))`;
+    (?1 = '' OR instr(lower(url), ?1) OR instr(lower(url), ?4) OR instr(lower(url), ?5)
+      OR instr(lower(note), ?1) OR instr(note, ?2)
+      OR EXISTS (SELECT 1 FROM names WHERE link_id = links.id AND instr(names.name, ?3)))`;
   const typed = search.text.trim();
-  const text = typed.toLowerCase();
+  const { name, path, host } = spellings(typed, linkHost);
+  const wanted = [typed.toLowerCase(), typed, name, path, host];
   const [links, counts] = await db.batch([
     db
-      .prepare(`SELECT * FROM links WHERE state = ?3 AND ${matches} ORDER BY ${SORTS[search.sort]} LIMIT ?4 OFFSET ?5`)
-      .bind(text, typed, search.state, PAGE_SIZE, (search.page - 1) * PAGE_SIZE),
-    db.prepare(`SELECT state, count(*) AS count FROM links WHERE ${matches} GROUP BY state`).bind(text, typed),
+      .prepare(`SELECT * FROM links WHERE state = ?6 AND ${matches} ORDER BY ${SORTS[search.sort]} LIMIT ?7 OFFSET ?8`)
+      .bind(...wanted, search.state, PAGE_SIZE, (search.page - 1) * PAGE_SIZE),
+    db.prepare(`SELECT state, count(*) AS count FROM links WHERE ${matches} GROUP BY state`).bind(...wanted),
   ]);
   const all: Record<State, number> = { active: 0, deleted: 0, blocked: 0 };
   for (const row of (counts?.results ?? []) as { state: State; count: number }[]) all[row.state] = row.count;

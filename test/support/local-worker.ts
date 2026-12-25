@@ -11,6 +11,9 @@ export default {
   async fetch(request, env, execution) {
     const { keys, sign } = await (login ??= makeLogin());
     const url = new URL(request.url);
+    // Lets a browser test see what happens after the login ended. Access then sends every request to another site.
+    if (request.headers.get("cookie")?.includes("login=ended"))
+      return Response.redirect(`${url.protocol}//login.localhost:${url.port}/`, 302);
     const origin = request.headers.get("origin");
     const forwarded = new Request(`https://${url.hostname}${url.pathname}${url.search}`, request);
     forwarded.headers.set("cf-access-jwt-assertion", await sign());

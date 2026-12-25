@@ -211,9 +211,11 @@ describe("statistics", () => {
       .run();
   };
 
+  const createdOn = (day: string) => ({ world: { now: () => new Date(`${day}T12:00:00Z`) } });
+
   // Every sum below is different within its table, so no number can stand in for another.
   async function sample(): Promise<string> {
-    const { id } = await create("arch");
+    const { id } = await create("arch", "https://example.com/", {}, createdOn("2026-06-01"));
     await add(id, { source: "youtube" }, 40);
     await add(id, { via: "qr", name: "old", country: "JP", device: "desktop" }, 25);
     await add(id, { day: "2026-12-20", source: "discord", country: "US" }, 20);
@@ -255,6 +257,28 @@ describe("statistics", () => {
       ["/old", "25 25%"],
     ]);
     expect(page.text).toContain("Not included: Bots 7, Link previews 5, Loaded in advance by a browser 3.");
+  });
+
+  test("the average counts only the days on which the link existed", async () => {
+    for (const [name, created, firstClick, averages] of [
+      // Three days old, with the first click on its second day.
+      ["new", "2026-12-22", "2026-12-23", ["4", "4", "4", "4"]],
+      // Older than two of the ranges. "All time" also counts the 86 days before the first click.
+      ["old", "2026-09-16", "2026-12-11", ["0.9", "0.4", "0.1", "0.1"]],
+      // After the time zone was moved, a click can belong to the day before its link was created.
+      ["moved", "2026-12-24", "2026-12-23", ["6", "6", "6", "6"]],
+    ] as const) {
+      const { id } = await create(name, "https://example.com/", {}, createdOn(created));
+      await add(id, { name, day: "2026-12-24" }, 6);
+      await add(id, { name, day: firstClick }, 6);
+      let page = await Page.open(`/links/${id}`);
+      const seen = [];
+      for (const range of ["7 days", "28 days", "90 days", "All time"]) {
+        page = await page.follow(range);
+        seen.push(/([\d.]+) a day on average/.exec(page.text)?.[1]);
+      }
+      expect(seen, name).toEqual(averages);
+    }
   });
 
   test("bars are as long as their share, and in the list as high as their day", async () => {
@@ -423,6 +447,69 @@ describe("the list", () => {
     }
   });
 
+  test("finds a link by its address, as it is shown, copied or scanned", async () => {
+    await create("docs/setup", "https://example.com/1");
+    await create("other", "https://example.org/docs");
+    const found = async (text: string) =>
+      (await (await Page.open("/?sort=name")).press("Search", { text })).rows("links").map((cells) => cells[1]);
+    const setup = "docs/setup example.com/1";
+    for (const text of [
+      "docs/setup",
+      "/docs/setup",
+      "/Docs/",
+      "go.localhost/docs/setup",
+      "https://go.localhost/docs/setup",
+      "https://GO.localhost/docs/setup/?tag=discord",
+      "https://go.localhost/q/docs/setup",
+    ])
+      expect(await found(text), text).toContain(setup);
+    expect(await found("/docs")).toEqual([setup, "other example.org/docs"]);
+    expect(await found("go.localhost/docs/setup")).toEqual([setup]);
+  });
+
+  test("finds a destination as it was typed, although it is saved in another spelling", async () => {
+    await create("wiki", "https://zh.wikipedia.org/wiki/捷運#路線");
+    await create("german", "https://münchen.example/Straße?a=ü");
+    await create("other", "https://example.com/");
+    for (const [text, name] of [
+      ["捷運", "wiki"],
+      ["zh.wikipedia.org/wiki/捷運", "wiki"],
+      ["https://zh.wikipedia.org/wiki/捷運#路線", "wiki"],
+      ["münchen", "german"],
+      ["münchen.example/Straße", "german"],
+      ["https://münchen.example/Straße?a=ü", "german"],
+    ] as const) {
+      const page = await (await Page.open("/")).press("Search", { text });
+      expect(
+        page.rows("links").map((cells) => cells[1]?.split(" ")[0]),
+        text,
+      ).toEqual([name]);
+    }
+    for (const text of ["東京", "%", "//", "http://", "\0", "\ud800"]) {
+      const page = await (await Page.open("/")).press("Search", { text });
+      expect(page.status, text).toBe(200);
+      expect(page.text, text).not.toContain("wiki 捷");
+    }
+  });
+
+  test("a long address can be searched for, and the search is not dropped", async () => {
+    const address = `https://example.com/${"a".repeat(4000)}`;
+    await create("long", address);
+    await create("other");
+    let page = await (await Page.open("/")).press("Search", { text: address });
+    expect(page.rows("links").map((cells) => cells[1]?.split(" ")[0])).toEqual(["long"]);
+    page = await page.press("Search", { text: `${address}b` });
+    expect(page.text).toContain("No links match");
+    expect(page.fields("Search")).toContainEqual(["text", `${address}b`]);
+  });
+
+  test("a page after the last one shows the last one", async () => {
+    await many(Array.from({ length: 51 }, (_, index) => `n${String(index).padStart(3, "0")}`));
+    const page = await Page.open("/?sort=name&page=9");
+    expect(page.rows("links").map((cells) => cells[1])).toEqual(["n050 example.com/n050"]);
+    expect(page.text).toContain("Page 2 of 2");
+  });
+
   test("a whole page of links can be changed at once, and each action does what it says", async () => {
     const names = Array.from({ length: 50 }, (_, index) => `n${index}`);
     await many(names);
@@ -465,6 +552,22 @@ describe("the list", () => {
     expect(seen).toEqual(["n000", "n050", "n100", "n050"]);
     expect(page.text).toContain("Page 2 of 3");
   });
+});
+
+// After a login that ended, Cloudflare Access leads back to the address of the form, but without the form.
+test("an address that only takes forms leads to the page the form is on", async () => {
+  const { id } = await create("arch");
+  for (const [address, place] of [
+    ["/links", "/"],
+    ["/bulk", "/"],
+    ["/bulk/confirm", "/"],
+    [`/links/${id}/state`, `/links/${id}`],
+  ] as const) {
+    const page = await Page.open(address);
+    expect([page.status, page.path], address).toEqual([200, place]);
+  }
+  for (const unknown of [crypto.randomUUID(), "%2F%2Fexample.com", "x%0Ay"])
+    expect((await Page.open(`/links/${unknown}/state`)).status, unknown).toBe(404);
 });
 
 describe("sources and settings", () => {
