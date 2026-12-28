@@ -10,10 +10,12 @@ export interface Settings {
   /** How many characters a random name gets. */
   randomLength: number;
   plan: Plan;
+  /** Whether search engines may list the short links. */
+  searchEngines: "hide" | "show";
 }
 
 /** The settings an owner can change, by their key in the database. */
-export const SETTING_KEYS = ["statistics", "time_zone", "random_length", "plan"] as const;
+export const SETTING_KEYS = ["statistics", "time_zone", "random_length", "plan", "search_engines"] as const;
 export type SettingValues = Record<(typeof SETTING_KEYS)[number], string>;
 
 /** Unreadable values fall back to the choice that stores less. Every key must be given, so none is forgotten. */
@@ -24,6 +26,7 @@ export function toSettings(stored: Record<keyof SettingValues, string | null | u
     timeZone: stored.time_zone && isTimeZone(stored.time_zone) ? stored.time_zone : "UTC",
     randomLength: length >= RANDOM_LENGTH.shortest && length <= RANDOM_LENGTH.longest ? length : RANDOM_LENGTH.usual,
     plan: stored.plan === "paid" ? "paid" : "free",
+    searchEngines: stored.search_engines === "show" ? "show" : "hide",
   };
 }
 
@@ -41,6 +44,7 @@ export function toValues(settings: Settings): SettingValues {
     time_zone: settings.timeZone,
     random_length: String(settings.randomLength),
     plan: settings.plan,
+    search_engines: settings.searchEngines,
   };
 }
 

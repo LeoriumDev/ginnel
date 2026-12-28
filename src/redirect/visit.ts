@@ -26,6 +26,7 @@ interface Found {
   statistics: string | null;
   time_zone: string | null;
   plan: string | null;
+  search_engines: string | null;
 }
 
 /** Answers a request on the link hostname. */
@@ -67,10 +68,9 @@ export async function visit(request: Request, context: VisitContext): Promise<Re
       ),
     );
   }
-  return new Response(null, {
-    status: 302,
-    headers: { ...HEADERS, location: addQuery(found.url, url.search, found.pass ?? "utm") },
-  });
+  const headers = new Headers({ ...HEADERS, location: addQuery(found.url, url.search, found.pass ?? "utm") });
+  if (settings.searchEngines === "show") headers.delete("x-robots-tag");
+  return new Response(null, { status: 302, headers });
 }
 
 /** Everything a redirect needs, in one question. Each part finds its row through a primary key. */
@@ -78,7 +78,8 @@ export const LOOKUP = `
   SELECT l.id AS link_id, l.url, l.state, l.pass,
          (SELECT value FROM settings WHERE key = 'statistics') AS statistics,
          (SELECT value FROM settings WHERE key = 'time_zone') AS time_zone,
-         (SELECT value FROM settings WHERE key = 'plan') AS plan
+         (SELECT value FROM settings WHERE key = 'plan') AS plan,
+         (SELECT value FROM settings WHERE key = 'search_engines') AS search_engines
   FROM names AS n JOIN links AS l ON l.id = n.link_id WHERE n.name = ?1`;
 
 function find(db: D1Database, name: string): Promise<Found | null> {

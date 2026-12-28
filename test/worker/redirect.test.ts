@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, test, vi } from "vitest";
+import { SCHEMA } from "../../src/health.ts";
 import { withFault } from "../support/faults.ts";
 import { GO, type Options, PHONE, adminPost, create, edit, open, row, send, setState } from "../support/site.ts";
 
@@ -20,6 +21,26 @@ describe("opening a link", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(response.headers.get("x-robots-tag")).toBe("noindex");
     expect(response.headers.get("set-cookie")).toBeNull();
+  });
+
+  test("search engines may list links only if the owner wants that, and never pages without a link", async () => {
+    const link = await create("arch");
+    await setState(await row((await create("blocked")).id), "blocked");
+    const robots = async (path: string) => (await open(path)).headers.get("x-robots-tag");
+    const form = { statistics: "basic", time_zone: "UTC", random_length: "6", plan: "free" };
+    await adminPost("/settings", { ...form, search_engines: "show" });
+    expect([await robots("/arch"), await robots("/missing"), await robots("/blocked")]).toEqual([
+      null,
+      "noindex",
+      "noindex",
+    ]);
+    expect((await open("/arch")).headers.get("cache-control")).toBe("no-store");
+    // A tab from before this setting existed does not send it.
+    await adminPost("/settings", form);
+    expect(await robots(`/${link.name}`)).toBeNull();
+    await adminPost("/settings", { ...form, search_engines: "hide" });
+    expect(await robots("/arch")).toBe("noindex");
+    expect((await adminPost("/settings", { ...form, search_engines: "maybe" })).status).toBe(400);
   });
 
   test.each(["/ARCH", "/arch/", "/arch.", "/arch,", "/arch)", "/arch%20", "/arch%E3%80%82", "/q/arch", "/Q/ARCH"])(
@@ -320,7 +341,7 @@ describe("when something breaks", () => {
     });
 
     test("accepts a newer database, so an older version can come back", async () => {
-      await env.DB.prepare("UPDATE settings SET value = '2' WHERE key = 'schema'").run();
+      await env.DB.prepare(`UPDATE settings SET value = '${SCHEMA + 1}' WHERE key = 'schema'`).run();
       expect(await health()).toEqual([200, '{"ok":true}']);
     });
   });

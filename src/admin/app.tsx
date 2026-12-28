@@ -26,7 +26,15 @@ import {
 } from "../links/store.ts";
 import { makeCode, toPng, toSvg } from "../qr/qr.ts";
 import { LONGEST_NOTE, LONGEST_URL, VALUES, type Values, sameValues } from "../links/values.ts";
-import { SETTING_KEYS, type SettingValues, type Settings, readSettings, saveSettings, toValues } from "../settings.ts";
+import {
+  SETTING_KEYS,
+  type SettingValues,
+  type Settings,
+  readSettings,
+  saveSettings,
+  toSettings,
+  toValues,
+} from "../settings.ts";
 import { requestsToday } from "../usage.ts";
 import type { Message } from "./layout.tsx";
 import { type EditInput, LinkPage, RANGES, fileName } from "./link-page.tsx";
@@ -654,27 +662,36 @@ const SettingsForm = z.object({
   time_zone: text(64),
   random_length: z.coerce.number().int().min(RANDOM_LENGTH.shortest).max(RANDOM_LENGTH.longest).transform(String),
   plan: z.enum(["free", "paid"]),
+  // Missing in a tab that was opened before this setting existed.
+  search_engines: z.enum(["hide", "show"]).optional(),
 });
 
 admin.post("/settings", async (c) => {
   const body = await c.req.parseBody();
   const form = SettingsForm.safeParse(body);
   if (!form.success) return badForm(c);
-  const { statistics, time_zone, random_length, plan } = form.data;
+  const { statistics, time_zone, random_length, plan, search_engines } = form.data;
   const before = SETTING_KEYS.map((key) => [key, body[`was_${key}`]]).filter(([, value]) => typeof value === "string");
   const was = Object.fromEntries(before) as SettingValues;
   if (!isTimeZone(time_zone)) {
     return settingsPage(
       c,
       { kind: "problem", text: "This time zone is not known. An example is Asia/Taipei." },
-      { settings: { statistics, timeZone: time_zone, randomLength: Number(random_length), plan }, was },
+      {
+        settings: {
+          ...toSettings({ statistics, time_zone, random_length, plan, search_engines }),
+          timeZone: time_zone,
+        },
+        was,
+      },
     );
   }
   // Only what was changed in this form, so an old tab cannot turn statistics back on by accident.
-  const changed = SETTING_KEYS.filter((key) => form.data[key] !== was[key]);
+  const sent = SETTING_KEYS.filter((key) => form.data[key] !== undefined);
+  const changed = sent.filter((key) => form.data[key] !== was[key]);
   await saveSettings(c.env.db, Object.fromEntries(changed.map((key) => [key, form.data[key]])));
   const stored = toValues(await readSettings(c.env.db));
-  const merged = SETTING_KEYS.some((key) => stored[key] !== form.data[key]);
+  const merged = sent.some((key) => stored[key] !== form.data[key]);
   return c.redirect(`/settings?done=${merged ? "merged" : "settings"}`, 303);
 });
 

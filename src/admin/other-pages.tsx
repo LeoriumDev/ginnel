@@ -126,6 +126,17 @@ export const SettingsPage: FC<{
             </option>
           </select>
         </label>
+        <label>
+          Search engines <small>may they list your short links?</small>
+          <select name="search_engines">
+            <option value="hide" selected={props.settings.searchEngines === "hide"}>
+              Ask them not to
+            </option>
+            <option value="show" selected={props.settings.searchEngines === "show"}>
+              Allow it
+            </option>
+          </select>
+        </label>
         <button type="submit">Save settings</button>
       </form>
 
