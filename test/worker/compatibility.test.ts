@@ -1,9 +1,10 @@
-import { applyD1Migrations, reset } from "cloudflare:test";
+import { applyD1Migrations } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { describe, expect, test } from "vitest";
 import { Backup, toSql } from "../../src/backup/format.ts";
 import { SCHEMA } from "../../src/health.ts";
 import addresses from "../compatibility/addresses.json";
+import { newDatabase } from "../support/database.ts";
 import { adminGet, open, row } from "../support/site.ts";
 
 // Printed codes and old backup files cannot be changed any more. Lines and files in
@@ -54,8 +55,7 @@ test("the program, the migrations and the database agree on the version", async 
 
 // A migration can succeed on an empty database and still fail on one with links in it.
 test.each(Object.entries(RELEASES))("a database of %s can be updated and then rolled back", async (release, old) => {
-  await reset();
-  await applyD1Migrations(env.DB, env.MIGRATIONS.slice(0, old.migrations));
+  await newDatabase(env.MIGRATIONS.slice(0, old.migrations));
   await run(databases[`../compatibility/database-${release}.sql`]!);
   await applyD1Migrations(env.DB, env.MIGRATIONS);
 

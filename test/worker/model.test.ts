@@ -1,7 +1,6 @@
-import { env } from "cloudflare:workers";
 import * as fc from "fast-check";
-import { applyD1Migrations, reset } from "cloudflare:test";
 import { expect, test } from "vitest";
+import { newDatabase } from "../support/database.ts";
 import { adminPost, edit, open, row, setState } from "../support/site.ts";
 
 interface Expected {
@@ -22,8 +21,7 @@ const step = fc.oneof(
 test("any order of creating, renaming, editing, deleting and blocking behaves like the simple model", async () => {
   await fc.assert(
     fc.property(fc.array(step, { minLength: 1, maxLength: 14 }), async (steps) => {
-      await reset();
-      await applyD1Migrations(env.DB, env.MIGRATIONS);
+      await newDatabase();
       const model = new Map<string, Expected>();
       let counter = 0;
       for (const action of steps) {
