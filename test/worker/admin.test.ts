@@ -680,6 +680,44 @@ describe("pages", () => {
     expect((await open(new URL(address).pathname)).status).toBe(302);
   });
 
+  test("the best day has a year if it was not this year", async () => {
+    const link = await create("arch");
+    const add = "INSERT INTO clicks VALUES (?1, ?2, 'arch', 'link', 'person', '', 'TW', 'phone', ?3)";
+    await env.DB.batch([
+      env.DB.prepare(add).bind(link.id, "2024-03-03", 5),
+      env.DB.prepare(add).bind(link.id, "2026-12-24", 4),
+    ]);
+    const text = async (range: string) => (await adminGet(`/links/${link.id}?range=${range}`)).text();
+    expect(await text("all")).toContain("on the best day, 3 Mar 2024<");
+    expect(await text("7")).toContain("on the best day, 24 Dec<");
+  });
+
+  test("a time zone with a typing mistake loses no other setting", async () => {
+    const was = { was_statistics: "basic", was_time_zone: "UTC", was_random_length: "6", was_plan: "free" };
+    const typed = { statistics: "off", time_zone: "Asia/Taipe", random_length: "9", plan: "paid" };
+    const answer = await adminPost("/settings", { ...was, ...typed });
+    expect(answer.status).toBe(400);
+    const page = await answer.text();
+    for (const [name, value] of Object.entries(was)) expect(page).toContain(`name="${name}" value="${value}"`);
+    expect(page).toMatch(/name="statistics" value="off" checked/);
+    expect(page).toMatch(/name="time_zone" value="Asia\/Taipe"/);
+    expect(page).toMatch(/name="random_length" value="9"/);
+    expect(page).toMatch(/<option value="paid" selected/);
+  });
+
+  test("a QR code downloads as its page showed it, also after another tab renamed the link", async () => {
+    const link = await create("before");
+    const download = /href="([^"]+qr\.svg[^"]*)"/.exec(await (await adminGet(`/links/${link.id}`)).text())![1]!;
+    const shown = await (await adminGet(download)).text();
+    await edit(link, { name: "after" });
+    const later = await adminGet(download);
+    expect(later.headers.get("content-disposition")).toBe('attachment; filename="before-qr.svg"');
+    expect(await later.text()).toBe(shown);
+    // An address from an older page names no change.
+    const plain = await adminGet(`/links/${link.id}/qr.svg`);
+    expect(plain.headers.get("content-disposition")).toBe('attachment; filename="after-qr.svg"');
+  });
+
   test("warns before the free plan's daily limit", async () => {
     await env.DB.prepare("INSERT INTO requests VALUES ('2026-12-24', 49950)").run();
     expect(await (await adminGet("/")).text()).not.toContain("all links stop");

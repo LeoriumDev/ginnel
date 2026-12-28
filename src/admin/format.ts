@@ -21,8 +21,6 @@ function formatDay(day: string, options: Intl.DateTimeFormatOptions): string {
   return format(`${day}T00:00:00Z`, { timeZone: "UTC", ...options });
 }
 
-export const shortDay = (day: string): string => formatDay(day, { day: "numeric", month: "short" });
-
 /** The day something happened, with the year only if it is not this year. */
 export function formatDate(iso: string, timeZone: string, now: Date): string {
   const year = (moment: string) => format(moment, { timeZone, year: "numeric" });

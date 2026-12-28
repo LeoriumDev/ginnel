@@ -4,7 +4,7 @@ import type { Share, Statistics } from "../clicks/store.ts";
 import { UNKNOWN_SOURCE } from "../clicks/visitor.ts";
 import type { Change, Link } from "../links/store.ts";
 import type { Settings } from "../settings.ts";
-import { flag, formatCountry, formatMoment, formatNumber, scaleTop, shortDay, toBars } from "./format.ts";
+import { flag, formatCountry, formatDate, formatMoment, formatNumber, scaleTop, toBars } from "./format.ts";
 import { CopyButton, type Message, Page } from "./layout.tsx";
 import { STATE_LABEL } from "./links-page.tsx";
 
@@ -103,10 +103,18 @@ export const LinkPage: FC<{
               />
               <div>
                 <p class="row">
-                  <a class="button secondary" href={`/links/${link.id}/qr.svg`} download={fileName(link, "svg")}>
+                  <a
+                    class="button secondary"
+                    href={`/links/${link.id}/qr.svg?change=${link.change_id}`}
+                    download={fileName(link, "svg")}
+                  >
                     SVG for print
                   </a>
-                  <a class="button secondary" href={`/links/${link.id}/qr.png`} download={fileName(link, "png")}>
+                  <a
+                    class="button secondary"
+                    href={`/links/${link.id}/qr.png?change=${link.change_id}`}
+                    download={fileName(link, "png")}
+                  >
                     PNG
                   </a>
                 </p>
@@ -362,7 +370,7 @@ const Metrics: FC<{ statistics: Statistics; range: Range; created: string }> = (
             <strong>{formatNumber(Math.round(average * 10) / 10)}</strong> a day on average
           </p>
           <p>
-            <strong>{formatNumber(best.clicks)}</strong> on the best day, {shortDay(best.value)}
+            <strong>{formatNumber(best.clicks)}</strong> on the best day, {formatDate(best.value, "UTC", new Date(to))}
           </p>
           <p>
             <strong>{formatNumber(qr)}</strong> through the QR code

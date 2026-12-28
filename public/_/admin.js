@@ -55,6 +55,12 @@ if (all) {
   }
 }
 
+// Browsers make some pages before they are clicked. If that was a while ago, another tab may have changed the links since.
+document.addEventListener("prerenderingchange", () => {
+  const [{ activationStart }] = performance.getEntriesByType("navigation");
+  if (activationStart > 10_000) location.reload();
+});
+
 // When the login has ended, Cloudflare Access answers a form with a redirect to its login page. Chrome refuses to follow
 // it, because the page's rules allow forms to go to this site only. The page then stays as it is and says nothing.
 // The login can also end just after saving, so this cannot promise that nothing was saved. A link's form can be sent twice

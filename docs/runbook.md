@@ -20,12 +20,13 @@ Open `/_/health` on your link address.
 ## A new version causes problems
 
 ```bash
-npx wrangler rollback
+npx wrangler deployments list
+npx wrangler rollback <version id>
 ```
 
-This brings back the old code, not the old data. Old code works with a newer database.
+Take the version that worked last from the list. Without one, Wrangler takes the version uploaded before the newest, which is the wrong one after an earlier rollback. This brings back the old code, not the old data. Old code works with a newer database.
 
-**It also brings back the old settings**: the `database_id` and `OWNER_EMAILS` of that version. If you changed one of them since, do not use it. Get the old code with `git checkout <version>` instead and run `npm run deploy`, which uses your current `wrangler.jsonc`.
+**It also brings back the old settings**: the `database_id` and `OWNER_EMAILS` of that version. If you changed one of them since, do not use it. Get the old code with `git checkout <version>` and `npm ci` instead, and run `npm run deploy`, which uses your current `wrangler.jsonc`. Before the next update, run `git checkout main`.
 
 ## A link leads somewhere dangerous
 
@@ -76,6 +77,6 @@ Cloudflare keeps a [history of the database](https://developers.cloudflare.com/d
 
 ## Practise this
 
-A backup you never restored is only a hope. Try the restore once into a new database, then delete that database.
+A backup you never restored is only a hope. Try the restore once: do steps 1 and 2 of [the restore](#the-database-is-lost-or-damaged), **but not step 3**, which would switch your links to the practice database. Then put the old `database_name` and `database_id` back into `wrangler.jsonc`, and only then delete the new database.
 
 Restoring uses the same daily limit as your links. It writes about five rows for each change and one for each click counter, and says how many before it starts. Above 50,000 it stops, unless you add `--paid`.

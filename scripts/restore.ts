@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { type Backup, rowsWritten, toSql } from "../src/backup/format.ts";
-import { countMismatches, hasAllRules, main, readBackup, readBackupFile, readOptions, runFile } from "./database.ts";
+import { countMismatches, isComplete, main, readBackup, readBackupFile, readOptions, runFile } from "./database.ts";
 
 /** Leaves room for the clicks of the same day. */
 const SAFE_ROWS = 50_000;
@@ -53,7 +53,7 @@ await main(async () => {
     sources: [...backup.sources, ...before.sources.filter((name) => !backup.sources.includes(name))],
   };
   const same = isDeepStrictEqual(sorted({ ...restored, created_at: "" }), sorted(expected));
-  if (wrong !== 0 || !(await hasAllRules(target)) || !same) {
+  if (wrong !== 0 || !(await isComplete(target)) || !same) {
     throw new Error("The restored data differs from the backup. Do not use this database.");
   }
   console.log(`Restored and checked ${backup.changes.length} changes and ${backup.clicks.length} click counts.`);

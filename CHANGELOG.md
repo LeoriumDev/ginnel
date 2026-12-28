@@ -11,12 +11,18 @@ The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). [COMP
 - An address longer than 4,096 characters was cut off when it was pasted, and the link then led somewhere else. It is refused now, like a name, note or source that is too long
 - Sending the form for a random name again, after the link was edited, could create a second link
 - The search finds links by `/name` and by their whole short address, and destinations with letters such as é or 中 (in a hostname, only by the whole part between two dots). Long texts are searched for as well
-- Opening the list of links reads about a quarter fewer database rows
+- The numbers on the tabs of the list read half as many database rows
+- A page that the browser prepared a while ago is loaded again, so the "Deleted" and "Blocked" tabs show what another tab changed
+- After a typing mistake in the time zone, the form keeps the other settings as they were chosen
+- The best day shows its year if it was not this year
+- A QR code downloads as its page shows it, also if another tab renamed the link in the meantime
 - The average per day no longer counts days before the link existed
 - `?tag=` counts correctly if a chat app added punctuation to the address, or if it is written in capital letters. An invisible character after a name no longer breaks the link
 - The page of a link could show a state that did not match its history, if another tab changed it at that moment
 - After a conflict, the page also repeats the choice about values after "?"
 - Restoring into a new database where a source was already added no longer says that the data differs
+- Restoring notices every missing table, not only those for links
+- `npm run compare` notices an old change that was altered
 - Restoring accepts a file whose changes are in another order, and reads far fewer rows for a link with many names
 - On small phones, the tabs fit with thousands of links
 

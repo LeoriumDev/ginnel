@@ -24,7 +24,7 @@ import {
 } from "../links/store.ts";
 import { makeCode, toPng, toSvg } from "../qr/qr.ts";
 import { LONGEST_NOTE, LONGEST_URL, VALUES, type Values, sameValues } from "../links/values.ts";
-import { SETTING_KEYS, readSettings, saveSettings, toValues } from "../settings.ts";
+import { SETTING_KEYS, type SettingValues, type Settings, readSettings, saveSettings, toValues } from "../settings.ts";
 import { requestsToday } from "../usage.ts";
 import type { Message } from "./layout.tsx";
 import { type EditInput, LinkPage, RANGES, fileName } from "./link-page.tsx";
@@ -311,19 +311,27 @@ async function wantedLink(c: Context<Env>): Promise<Link | undefined> {
   return parsed.success ? getLink(c.env.db, parsed.data) : undefined;
 }
 
+/** The link under the name its page showed, although another tab may have renamed it since. */
+async function shownLink(c: Context<Env>): Promise<Link | undefined> {
+  const link = await wantedLink(c);
+  const change = id.safeParse(c.req.query("change"));
+  const shown = link && change.success ? await getChange(c.env.db, link.id, change.data) : undefined;
+  return link && shown ? { ...link, name: shown.name } : link;
+}
+
 admin.get("/links/:id", async (c) => {
   const link = await wantedLink(c);
   return link ? linkPage(c, link) : c.notFound();
 });
 
 admin.get("/links/:id/qr.svg", async (c) => {
-  const link = await wantedLink(c);
+  const link = await shownLink(c);
   if (!link) return c.notFound();
   return c.body(toSvg(makeCode(qrAddress(c.env.config, link))), 200, download("image/svg+xml", fileName(link, "svg")));
 });
 
 admin.get("/links/:id/qr.png", async (c) => {
-  const link = await wantedLink(c);
+  const link = await shownLink(c);
   if (!link) return c.notFound();
   return c.body(
     await toPng(makeCode(qrAddress(c.env.config, link))),
@@ -534,17 +542,22 @@ admin.post("/sources", async (c) => {
   return c.redirect(`/sources?done=${form.data.action === "add" ? "added" : "removed"}`, 303);
 });
 
-async function settingsPage(c: Context<Env>, message: Message | undefined, status: 200 | 400 = 200) {
+async function settingsPage(
+  c: Context<Env>,
+  message: Message | undefined,
+  typed?: { settings: Settings; was: SettingValues },
+) {
   const [settings, requests] = await Promise.all([readSettings(c.env.db), requestsToday(c.env.db, c.env.now())]);
   return c.html(
     <SettingsPage
       email={c.var.email}
       message={message}
-      settings={settings}
+      settings={typed?.settings ?? settings}
+      was={typed?.was ?? toValues(settings)}
       requests={requests}
       zones={Intl.supportedValuesOf("timeZone")}
     />,
-    status,
+    typed ? 400 : 200,
   );
 }
 
@@ -561,11 +574,18 @@ admin.post("/settings", async (c) => {
   const body = await c.req.parseBody();
   const form = SettingsForm.safeParse(body);
   if (!form.success) return badForm(c);
-  if (!isTimeZone(form.data.time_zone)) {
-    return settingsPage(c, { kind: "problem", text: "This time zone is not known. An example is Asia/Taipei." }, 400);
+  const { statistics, time_zone, random_length, plan } = form.data;
+  const before = SETTING_KEYS.map((key) => [key, body[`was_${key}`]]).filter(([, value]) => typeof value === "string");
+  const was = Object.fromEntries(before) as SettingValues;
+  if (!isTimeZone(time_zone)) {
+    return settingsPage(
+      c,
+      { kind: "problem", text: "This time zone is not known. An example is Asia/Taipei." },
+      { settings: { statistics, timeZone: time_zone, randomLength: Number(random_length), plan }, was },
+    );
   }
   // Only what was changed in this form, so an old tab cannot turn statistics back on by accident.
-  const changed = SETTING_KEYS.filter((key) => form.data[key] !== body[`was_${key}`]);
+  const changed = SETTING_KEYS.filter((key) => form.data[key] !== was[key]);
   await saveSettings(c.env.db, Object.fromEntries(changed.map((key) => [key, form.data[key]])));
   const stored = toValues(await readSettings(c.env.db));
   const merged = SETTING_KEYS.some((key) => stored[key] !== form.data[key]);

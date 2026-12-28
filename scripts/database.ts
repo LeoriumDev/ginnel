@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { parseArgs, promisify } from "node:util";
-import { LINKS_COMPLETE } from "../src/complete.ts";
+import { ALL_COMPLETE } from "../src/complete.ts";
 import { BACKUP_VERSION, Backup, MISMATCHES, TABLES } from "../src/backup/format.ts";
 
 const run = promisify(execFile);
@@ -88,9 +88,9 @@ async function readChanges(target: Target): Promise<Record<string, unknown>[]> {
   throw new Error("Links were changed during every attempt to read them. Nothing was saved. Try again later.");
 }
 
-/** Whether links can be saved in this database. */
-export async function hasAllRules(target: Target): Promise<boolean> {
-  const [row] = await query(target, `SELECT ${LINKS_COMPLETE} AS complete`);
+/** Whether no table and no rule is missing. */
+export async function isComplete(target: Target): Promise<boolean> {
+  const [row] = await query(target, `SELECT ${ALL_COMPLETE} AS complete`);
   return row?.["complete"] === 1;
 }
 

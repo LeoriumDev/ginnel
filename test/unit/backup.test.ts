@@ -153,6 +153,12 @@ test("the comparison names missing, changed and new links", () => {
 
   expect(compare(full, { ...full, changes: full.changes.slice(0, 2) })[0]?.now).toContain("without 1 of");
 
+  // A file or database that was edited by hand can differ in an old change only.
+  const [first, ...rest] = full.changes;
+  const altered = { ...full, changes: [{ ...first!, url: "https://example.com/other" }, ...rest] };
+  expect(compare(full, altered)).toHaveLength(1);
+  expect(compare(full, altered)[0]?.now).toContain("with 1 of its changes altered");
+
   const passing = { ...old, changes: [{ ...change, note: 'a "b"', pass: "all" as const }] };
   const plain = { ...old, changes: [{ ...change, note: "" }] };
   expect(compare(plain, passing)).toEqual([
@@ -221,13 +227,17 @@ describe("the commands", () => {
     await expect(run2("restore", file)).rejects.toThrow("differs from the backup");
   }, 180_000);
 
-  test("a restore into a database without its rules says so", async () => {
-    const [run2, folder] = [await project(), await mkdtemp(join(tmpdir(), "ginnel-files-"))];
-    folders.push(folder);
-    await writeFile(join(folder, "one.json"), JSON.stringify(sample(["x"])));
-    await run2("sql", "DROP TRIGGER names_keep_delete");
-    await expect(run2("restore", join(folder, "one.json"))).rejects.toThrow("Do not use this database");
-  }, 180_000);
+  test.each(["DROP TRIGGER names_keep_delete", "DROP TABLE requests"])(
+    "a restore after %s says so",
+    async (damage) => {
+      const [run2, folder] = [await project(), await mkdtemp(join(tmpdir(), "ginnel-files-"))];
+      folders.push(folder);
+      await writeFile(join(folder, "one.json"), JSON.stringify(sample(["x"])));
+      await run2("sql", damage);
+      await expect(run2("restore", join(folder, "one.json"))).rejects.toThrow("Do not use this database");
+    },
+    180_000,
+  );
 
   test("every old backup file restores through the real command, and later damage is noticed", async () => {
     for (const file of (await readdir("test/compatibility")).filter((name) => name.startsWith("backup-"))) {

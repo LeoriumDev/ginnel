@@ -315,6 +315,22 @@ test("pointing at log out does not log out, and long statistics are not loaded e
   await expect(page).toHaveURL(/\/cdn-cgi\/access\/logout$/);
 });
 
+test("a page the browser kept ready for long is loaded again", async ({ page, javaScriptEnabled }) => {
+  test.skip(!javaScriptEnabled);
+  await page.goto("/");
+  /** Stands in for a click on a link whose page was made some milliseconds ago. */
+  const show = (activationStart: number) =>
+    page.evaluate((start) => {
+      performance.getEntriesByType = () => [{ activationStart: start } as unknown as PerformanceEntry];
+      document.title = "kept";
+      document.dispatchEvent(new Event("prerenderingchange"));
+    }, activationStart);
+  await show(2000);
+  await expect(page).toHaveTitle("kept");
+  await show(60_000);
+  await expect(page).toHaveTitle("Links · Ginnel");
+});
+
 test("light and dark can be switched, and the choice stays", async ({ page, context, javaScriptEnabled }) => {
   const look = (one: Page): Promise<string> =>
     one.evaluate(() => (getComputedStyle(document.body).backgroundColor === "rgb(10, 10, 10)" ? "dark" : "light"));

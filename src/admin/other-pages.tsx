@@ -1,6 +1,6 @@
 import type { FC } from "hono/jsx";
 import { RANDOM_LENGTH } from "../links/name.ts";
-import { SETTING_KEYS, type Settings, toValues } from "../settings.ts";
+import { SETTING_KEYS, type SettingValues, type Settings } from "../settings.ts";
 import { FREE_COUNTED_REQUESTS, FREE_DAILY_REQUESTS } from "../usage.ts";
 import { formatNumber } from "./format.ts";
 import { type Message, Page } from "./layout.tsx";
@@ -48,7 +48,10 @@ export const SourcesPage: FC<{ email: string; message?: Message | undefined; sou
 export const SettingsPage: FC<{
   email: string;
   message?: Message | undefined;
+  /** What the form shows. */
   settings: Settings;
+  /** What was stored when the owner opened the form. */
+  was: SettingValues;
   requests: number;
   zones: readonly string[];
 }> = (props) => {
@@ -57,7 +60,7 @@ export const SettingsPage: FC<{
       <h1>Settings</h1>
       <form method="post" action="/settings" class="options raised">
         {SETTING_KEYS.map((key) => (
-          <input type="hidden" name={`was_${key}`} value={toValues(props.settings)[key]} />
+          <input type="hidden" name={`was_${key}`} value={props.was[key]} />
         ))}
         <fieldset>
           <legend>Statistics</legend>

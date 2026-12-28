@@ -130,11 +130,16 @@ export function compare(before: Backup, now: Backup): Difference[] {
   for (const [id, changes] of old) {
     const others = current.get(id);
     const name = changes.at(-1)?.name ?? "";
-    const known = new Set(others?.map((change) => change.id));
+    const known = new Map(others?.map((change) => [change.id, JSON.stringify(change)]));
     const lost = changes.filter((change) => !known.has(change.id)).length;
+    const altered = changes.filter((change) => known.has(change.id) && known.get(change.id) !== JSON.stringify(change));
     if (!others) differences.push({ name, what: "missing now", before: describe(changes), now: "" });
-    else if (lost > 0 || !same(changes, others)) {
-      const history = lost > 0 ? `, without ${lost} of its earlier changes` : "";
+    else if (lost > 0 || altered.length > 0 || !same(changes, others)) {
+      const history =
+        (lost > 0 ? `, without ${lost} of its earlier changes` : "") +
+        (altered.length > 0 && describe(changes) === describe(others)
+          ? `, with ${altered.length} of its changes altered`
+          : "");
       differences.push({ name, what: "different now", before: describe(changes), now: describe(others) + history });
     }
   }
