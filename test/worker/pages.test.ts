@@ -641,6 +641,21 @@ describe("the list", () => {
     expect(page.fields("Search")).toContainEqual(["text", `${address}b`]);
   });
 
+  test("the counts on the tabs read every link only once", async () => {
+    await many(Array.from({ length: 100 }, (_, index) => `n${index}`));
+    let rows = 0;
+    const db = {
+      prepare: (sql: string) => env.DB.prepare(sql),
+      batch: async (statements: D1PreparedStatement[]) => {
+        const results = await env.DB.batch(statements);
+        rows = results.at(-1)!.meta.rows_read;
+        return results;
+      },
+    } as unknown as D1Database;
+    expect((await Page.open("/", { db })).current("Show links that are")).toBe("Active 100");
+    expect(rows).toBe(100);
+  });
+
   test("a page after the last one shows the last one", async () => {
     await many(Array.from({ length: 51 }, (_, index) => `n${String(index).padStart(3, "0")}`));
     const page = await Page.open("/?sort=name&page=9");

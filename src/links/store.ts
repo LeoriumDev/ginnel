@@ -153,9 +153,14 @@ export async function searchLinks(
     db
       .prepare(`SELECT * FROM links WHERE state = ?6 AND ${matches} ORDER BY ${SORTS[search.sort]} LIMIT ?7 OFFSET ?8`)
       .bind(...wanted, search.state, PAGE_SIZE, (search.page - 1) * PAGE_SIZE),
-    db.prepare(`SELECT state, count(*) AS count FROM links WHERE ${matches} GROUP BY state`).bind(...wanted),
+    // GROUP BY would sort all links first and read each one twice, which counts towards D1's daily limit.
+    db
+      .prepare(
+        `SELECT total(state = 'active') AS active, total(state = 'deleted') AS deleted,
+                total(state = 'blocked') AS blocked FROM links WHERE ${matches}`,
+      )
+      .bind(...wanted),
   ]);
-  const all: Record<State, number> = { active: 0, deleted: 0, blocked: 0 };
-  for (const row of (counts?.results ?? []) as { state: State; count: number }[]) all[row.state] = row.count;
+  const [all] = (counts?.results ?? []) as [Record<State, number>];
   return { links: (links?.results ?? []) as unknown as Link[], total: all[search.state], counts: all };
 }
