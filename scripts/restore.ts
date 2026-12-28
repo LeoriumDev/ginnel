@@ -1,13 +1,16 @@
 // npm run restore <file>: fills an empty database from a backup, then checks that nothing is missing.
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { type Backup, rowsWritten, toSql } from "../src/backup/format.ts";
-import { countMismatches, isComplete, main, readBackup, readBackupFile, readOptions, runFile } from "./database.ts";
-
-/** Leaves room for the clicks of the same day. */
-const SAFE_ROWS = 50_000;
+import {
+  checkRows,
+  countMismatches,
+  isComplete,
+  main,
+  readBackup,
+  readBackupFile,
+  readOptions,
+  runSql,
+} from "./database.ts";
 
 /** The order of rows has no meaning, and a file that was edited by hand may have another one. */
 function sorted(backup: Backup) {
@@ -27,21 +30,8 @@ await main(async () => {
   if (before.changes.length > 0) {
     throw new Error("This database already has links, so nothing was changed. Restore into a new, empty database.");
   }
-  const rows = rowsWritten(backup);
-  console.log(`This writes about ${rows} rows.`);
-  if (rows > SAFE_ROWS && !target.local && !paid) {
-    throw new Error(
-      "Cloudflare's free plan allows 100,000 a day for the whole account. Beyond that, every link stops until midnight UTC. " +
-        "Nothing was changed. If your account has the paid plan, add --paid.",
-    );
-  }
-  const folder = await mkdtemp(join(tmpdir(), "ginnel-"));
-  try {
-    await writeFile(join(folder, "restore.sql"), toSql(backup), { mode: 0o600 });
-    await runFile(target, join(folder, "restore.sql"));
-  } finally {
-    await rm(folder, { recursive: true });
-  }
+  checkRows(rowsWritten(backup), target, paid);
+  await runSql(target, toSql(backup));
   const restored = await readBackup(target);
   const wrong = await countMismatches(target);
   // An old file does not know newer settings, which then keep their default.

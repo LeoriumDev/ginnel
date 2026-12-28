@@ -8,6 +8,8 @@ The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). [COMP
 
 - `npm run setup` guides through the whole installation, can be stopped at any time, and notices a login page that is set up wrongly. On a finished installation it still only updates the tables
 - `npm run setup -- --check` looks at a finished installation and changes nothing
+- `npm run import -- <file>` adds links from a CSV or JSON file of another tool. It shows what it would add and names every line that cannot be added, before it saves anything
+- `npm run export` writes all links and all click counts as CSV
 - `npm run update` makes a backup, gets the newest version, and names the way back if something fails
 
 ### Changed

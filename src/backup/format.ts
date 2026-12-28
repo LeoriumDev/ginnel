@@ -94,6 +94,9 @@ export function toSql(backup: Backup): string {
   return lines.join("\n") + "\n";
 }
 
+/** Writes new links as SQL. The triggers refuse every name that another link has or had. */
+export const newLinksToSql = (changes: Backup["changes"]): string => insert("changes", changes).join("\n") + "\n";
+
 function insert(table: "changes" | "clicks", rows: readonly Record<string, string | number | null>[]): string[] {
   const { columns } = TABLES[table];
   return rows.map(

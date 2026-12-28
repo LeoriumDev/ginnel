@@ -1,0 +1,158 @@
+import * as fc from "fast-check";
+import { describe, expect, test } from "vitest";
+import { parseCsv, toCsv } from "../../src/backup/csv.ts";
+import type { Backup } from "../../src/backup/format.ts";
+import { checkLinks, clicksToCsv, linksToCsv } from "../../src/backup/links-file.ts";
+
+const HOSTS = ["go.example.com", "admin.example.com"];
+const check = (text: string, chosen = {}, changes: Backup["changes"] = []) =>
+  checkLinks(text, chosen, HOSTS, { changes });
+const cells = (text: string) => parseCsv(text).map((row) => row.cells);
+
+describe("CSV", () => {
+  test("everything that is written can be read again", async () => {
+    const value = fc.oneof(
+      fc.string(),
+      fc.constantFrom('"', '""', ",", ";", "\t", "\r\n", "\n", " a ", "中文", "\uFEFF"),
+    );
+    await fc.assert(
+      fc.property(fc.array(fc.tuple(fc.constant("x"), value, value), { minLength: 1 }), (rows) => {
+        // The first line decides about the separator, so it is a header as in a real file.
+        expect(cells(toCsv([["a", "b", "c"], ...rows]))).toEqual([["a", "b", "c"], ...rows]);
+      }),
+    );
+  });
+
+  test("reads what other programs write, and knows the line of each row", () => {
+    expect(cells("a;b\n1;2,5\n")).toEqual([
+      ["a", "b"],
+      ["1", "2,5"],
+    ]);
+    expect(cells("a\tb\r\n1\t\r\n")).toEqual([
+      ["a", "b"],
+      ["1", ""],
+    ]);
+    expect(cells("")).toEqual([]);
+    expect(parseCsv('a,b\n"one\ntwo",2\n\n,\n3,4').map((row) => row.line)).toEqual([1, 2, 6]);
+    expect(() => parseCsv('a,b\n1,"open')).toThrow("Line 2 has a quotation mark");
+    expect(() => parseCsv('a,b\n1,"x"y')).toThrow("Line 2");
+  });
+});
+
+describe("checking a file of links", () => {
+  test.each([
+    ["Shlink", "Short Code,Long URL,Title\nabc,https://example.com/,Hello"],
+    ["Bitly", "link,long_url,title\nhttps://bit.ly/abc,https://example.com/,Hello"],
+    ["Short.io", "Path;Original URL;Title\nabc;https://example.com/;Hello"],
+    ["Dub", "key,url,comments\nabc,https://example.com/,Hello"],
+    ["Kutt", '[{"address":"abc","target":"https://example.com/","description":"Hello"}]'],
+    ["a tool where the name is a title", "name,slug,url,note\nMy page,abc,https://example.com/,Hello"],
+    ["a list in an object", '{"links":[{"slug":"abc","url":"https://example.com/","comment":"Hello","id":7}]}'],
+  ])("finds the columns of %s", (_tool, text) => {
+    expect(check(text)).toMatchObject({
+      good: [{ name: "abc", url: "https://example.com/", note: "Hello", state: "active", pass: "utm" }],
+      problems: [],
+    });
+  });
+
+  test("a person can name the columns, and learns which ones are not used", () => {
+    const text = "Where,url,What\nhttps://example.com/,wrong,abc";
+    expect(() => check(text)).toThrow('has: Where, url, What.\nName the right one, for example: --name "Where"');
+    const { used, unused, good } = check(text, { name: "What", url: "Where" });
+    expect([used, unused]).toEqual([{ name: "What", url: "Where" }, ["url"]]);
+    expect(good).toMatchObject([{ name: "abc", url: "https://example.com/" }]);
+    expect(() => check(text, { name: "What", url: "Where", note: "Notes" })).toThrow("No column for the note");
+  });
+
+  test("names every problem with its line, and keeps the good links", () => {
+    const rows = [
+      "name,url,note,state,pass",
+      "good,example.com",
+      ",https://example.com/",
+      "a:b,https://example.com/",
+      "q/x,https://example.com/",
+      `${"a".repeat(101)},https://example.com/`,
+      "none,",
+      "script,javascript:alert(1)",
+      "loop,https://go.example.com/good",
+      "login,https://a:b@example.com/",
+      `note,https://example.com/,${"n".repeat(1001)}`,
+      "state,https://example.com/,,archived",
+      "pass,https://example.com/,,,some",
+      "GOOD,https://example.com/other",
+    ];
+    const { good, problems } = check(rows.join("\n"));
+    expect(good.map((link) => link.name)).toEqual(["good"]);
+    expect(problems.map(({ line }) => line)).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+    expect(problems[0]?.text).toBe("(no name): it has no name");
+    expect(problems.at(-1)?.text).toContain("line 2 has this name already");
+  });
+
+  const change = (link: string, version: number, name: string, url: string) =>
+    ({ link_id: link, version, name, url }) as Backup["changes"][number];
+
+  test("skips links that are there already, and never takes over a name", () => {
+    const existing = [
+      change("one", 2, "new", "https://example.com/1"),
+      change("one", 1, "old", "https://example.com/1"),
+      change("two", 1, "two", "https://example.com/2"),
+    ];
+    const text =
+      "name,url\nnew,https://example.com/1\nold,https://example.com/1\ntwo,https://example.com/x\nfree,https://example.com/";
+    const { good, known, problems } = check(text, {}, existing);
+    expect([good.map((link) => link.name), known]).toEqual([["free"], ["new"]]);
+    expect(problems.map(({ line }) => line)).toEqual([3, 4]);
+  });
+
+  test("refuses other files", () => {
+    expect(() => check('{"a":1}')).toThrow("no list of links");
+    expect(() => check("[1]")).toThrow("no list of links");
+    expect(() => check("")).toThrow("No column for the name");
+  });
+});
+
+test("an export can be imported again, and a blocked link stays blocked", () => {
+  const shared = { previous_id: null, pass: "all", changed_by: "me" } as const;
+  const click = { link_id: "one", name: "old", via: "qr", source: "", country: "TW", device: "phone" };
+  const backup: Backup = {
+    format: "ginnel-backup",
+    version: 1,
+    created_at: "2026-12-24T00:00:00.000Z",
+    settings: {},
+    sources: [],
+    changes: [
+      {
+        ...shared,
+        link_id: "one",
+        version: 1,
+        id: "a",
+        name: "old",
+        url: "https://example.com/",
+        note: "",
+        state: "active",
+        changed_at: "2026-12-01T00:00:00.000Z",
+      },
+      {
+        ...shared,
+        link_id: "one",
+        version: 2,
+        id: "b",
+        name: "new",
+        url: "https://example.com/",
+        note: 'a "b",\n c ',
+        state: "blocked",
+        changed_at: "2026-12-02T00:00:00.000Z",
+      },
+    ],
+    clicks: [
+      { ...click, day: "2026-12-03", kind: "person", count: 3 },
+      { ...click, day: "2026-12-04", kind: "person", count: 4 },
+      { ...click, day: "2026-12-04", kind: "bot", count: 50 },
+    ],
+  };
+  const wanted = [{ name: "new", url: "https://example.com/", note: 'a "b",\n c ', state: "blocked", pass: "all" }];
+  expect(check(linksToCsv(backup)).good).toEqual(wanted);
+  expect(check(JSON.stringify(backup)).good).toEqual(wanted);
+  expect(cells(linksToCsv(backup))[1]?.slice(5)).toEqual(["7", "2026-12-01T00:00:00.000Z", "2026-12-02T00:00:00.000Z"]);
+  expect(cells(clicksToCsv(backup))[1]).toEqual(["2026-12-03", "new", "old", "qr", "person", "", "TW", "phone", "3"]);
+});

@@ -28,7 +28,9 @@
     "deploy": "wrangler deploy",
     "backup": "node scripts/backup.ts",
     "restore": "node scripts/restore.ts",
-    "compare": "node scripts/compare.ts"
+    "compare": "node scripts/compare.ts",
+    "export": "node scripts/export.ts",
+    "import": "node scripts/import.ts"
   },
   "dependencies": {
     "hono": "5.0.3",

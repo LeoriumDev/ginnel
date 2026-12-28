@@ -1,6 +1,7 @@
 import { copyFile, readFile, readdir, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { type Config, readConfig } from "../src/config.ts";
+import { readSettings } from "./settings-file.ts";
 import { type Tools, deployedVersion } from "./tools.ts";
 
 const FILE = "wrangler.jsonc";
@@ -18,23 +19,6 @@ const EMPTY = {
 
 /** Where Cloudflare can put a database; see docs/setup.md. */
 const REGIONS = new Set(["", "wnam", "enam", "weur", "eeur", "apac", "oc"]);
-
-interface Settings {
-  name: string;
-  vars: Record<string, string>;
-  routes: { pattern: string }[];
-  workers_dev?: boolean;
-  preview_urls?: boolean;
-  d1_databases: { database_name: string; database_id: string }[];
-}
-
-async function readSettings(): Promise<Settings> {
-  const text = (await readFile(FILE, "utf8"))
-    // A text in quotes stays as it is, because an address contains "//" as well.
-    .replaceAll(/("(?:\\.|[^"\\])*")|\/\/.*|\/\*[^]*?\*\//g, "$1")
-    .replaceAll(/("(?:\\.|[^"\\])*")|,(?=\s*[}\]])/g, "$1");
-  return JSON.parse(text) as Settings;
-}
 
 /** Writes at once, so a setup that is stopped continues where it was. Everything else in the file stays. */
 async function replaceValue(old: string, value: string): Promise<void> {
@@ -109,7 +93,7 @@ async function fillIn(tools: Tools): Promise<void> {
         .replace(/^https?:\/\//, "")
         .replace(/\/$/, "")
         .replace(/\.cloudflareaccess\.com$/, "");
-      const { vars } = await readSettings();
+      const { vars } = await readSettings(FILE);
       const result = readConfig({ ...vars, [key]: value });
       if (value === EMPTY[key] || ("problems" in result && result.settings.includes(key))) {
         say("That is not a valid value.");
@@ -126,7 +110,7 @@ async function fillIn(tools: Tools): Promise<void> {
   await askFor("OWNER_EMAILS", "Who may use the admin page? Email addresses, separated by commas:");
   if (await isEmpty("database_id")) await replaceValue(EMPTY.database_id, await findDatabase(tools));
   if ((await isEmpty("ACCESS_TEAM")) || (await isEmpty("ACCESS_AUD"))) {
-    const { vars } = await readSettings();
+    const { vars } = await readSettings(FILE);
     say(`
 Now protect ${vars["ADMIN_HOST"]} with a login. Open https://one.dash.cloudflare.com and follow step 2 of
 docs/setup.md. Cloudflare asks for a way to pay here, also for the free plan, which costs nothing.
@@ -141,7 +125,7 @@ async function hasTeam({ fetch }: Tools, team: string): Promise<boolean> {
 }
 
 async function findDatabase({ run, ask }: Tools): Promise<string> {
-  const name = (await readSettings()).d1_databases[0]!.database_name;
+  const name = (await readSettings(FILE)).d1_databases[0]!.database_name;
   const find = async () => {
     const all = JSON.parse(await run("wrangler", ["d1", "list", "--json"])) as { name: string; uuid: string }[];
     return all.find((database) => database.name === name)?.uuid;
@@ -162,7 +146,7 @@ async function findDatabase({ run, ask }: Tools): Promise<string> {
 }
 
 async function checkSettings({ run, say }: Tools, live: boolean): Promise<Config> {
-  const settings = await readSettings();
+  const settings = await readSettings(FILE);
   const vars = { ...settings.vars };
   if (vars["OWNER_EMAILS"] === undefined) {
     // It may be a secret instead, whose value nobody can read.

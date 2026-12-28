@@ -219,6 +219,34 @@ describe("the commands", () => {
     };
   }
 
+  test("links are imported next to others, once, and can be exported", async () => {
+    const [run2, folder] = [await project(), await mkdtemp(join(tmpdir(), "ginnel-files-"))];
+    folders.push(folder);
+    const file = join(folder, "links.csv");
+    await writeFile(file, "slug,url,comments\none,https://example.com/1,it's; 中文\na_b,https://example.com/\n");
+    const first = await run2("import", file, "--yes");
+    expect(first).toContain("Line 3: a_b: a name can only have");
+    expect(first).toContain("Added and checked 1 links.");
+
+    await writeFile(file, "slug,url\none,https://example.com/1\ntwo,https://example.com/2\none/more,example.com\n");
+    const second = await run2("import", file, "--yes");
+    expect(second).toContain("1 links are here already.");
+    expect(second).toContain("Added and checked 2 links.");
+    // Without an answer, nothing is saved.
+    await writeFile(file, "slug,url\nthree,https://example.com/3\n");
+    await expect(run2("import", file)).rejects.toThrow("Run it in a terminal");
+
+    const [links, clicks] = /Saved (\S+) and (\S+)\. /.exec(await run2("export"))!.slice(1);
+    folders.push(links!, clicks!);
+    const rows = (await readFile(links!, "utf8")).split("\r\n");
+    expect(rows.slice(1).map((row) => row.split(",").slice(0, 3))).toEqual([
+      ["one", "https://example.com/1", "it's; 中文"].map((cell) => (cell.includes(";") ? `"${cell}"` : cell)),
+      ["one/more", "https://example.com/", ""],
+      ["two", "https://example.com/2", ""],
+      [""],
+    ]);
+  }, 180_000);
+
   test("a restore that does not match its file says so", async () => {
     const [run2, folder] = [await project(), await mkdtemp(join(tmpdir(), "ginnel-files-"))];
     folders.push(folder);

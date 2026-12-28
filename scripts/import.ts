@@ -1,0 +1,71 @@
+// npm run import <file>: shows what a CSV or JSON file of links would add, asks, and adds it.
+import { readFile } from "node:fs/promises";
+import { basename } from "node:path";
+import { parseArgs } from "node:util";
+import { newLinksToSql, rowsWritten } from "../src/backup/format.ts";
+import { checkLinks } from "../src/backup/links-file.ts";
+import { checkRows, countMismatches, countSaved, main, readBackup, runSql } from "./database.ts";
+import { readSettings } from "./settings-file.ts";
+import { tools } from "./tools.ts";
+
+const text = { type: "string" } as const;
+const flag = { type: "boolean", default: false } as const;
+
+await main(async () => {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      name: text,
+      url: text,
+      note: text,
+      state: text,
+      pass: text,
+      local: flag,
+      paid: flag,
+      yes: flag,
+      config: { type: "string", default: "wrangler.jsonc" },
+    },
+  });
+  const { local, paid, yes, config, ...columns } = values;
+  const target = { local, config };
+  const [file] = positionals;
+  if (file === undefined) throw new Error("Name the file, for example: npm run import -- links.csv");
+  const { vars } = await readSettings(config);
+  const before = await readBackup(target);
+  const { used, unused, good, known, problems } = checkLinks(
+    await readFile(file, "utf8"),
+    columns,
+    [vars?.["LINK_HOST"] ?? "", vars?.["ADMIN_HOST"] ?? ""],
+    before,
+  );
+
+  console.log("Columns:");
+  for (const [column, header] of Object.entries(used)) console.log(`  ${column}: "${header}"`);
+  if (unused.length > 0) console.log(`  not used: ${unused.join(", ")}`);
+  for (const { line, text: reason } of problems) console.log(`Line ${line}: ${reason}`);
+  if (known.length > 0) console.log(`${known.length} links are here already.`);
+  for (const link of good.slice(0, 5)) console.log(`  /${link.name} → ${link.url}`);
+  if (good.length > 5) console.log(`  … and ${good.length - 5} more`);
+  if (problems.length > 0) console.log(`${problems.length} links cannot be added, for the reasons above.`);
+  if (good.length === 0) return console.log("There is nothing to add.");
+
+  const [now, by] = [new Date().toISOString(), `import of ${basename(file)}`];
+  const changes = good.map((link) => ({
+    ...link,
+    link_id: crypto.randomUUID(),
+    version: 1,
+    id: crypto.randomUUID(),
+    previous_id: null,
+    changed_by: by,
+    changed_at: now,
+  }));
+  checkRows(rowsWritten({ ...before, changes, clicks: [], sources: [] }), target, paid);
+  if (!yes && !/^y(?:es)?$/i.test(await tools.ask(`Add ${good.length} links? (yes/no)`))) {
+    return console.log("Nothing was changed.");
+  }
+  await runSql(target, newLinksToSql(changes));
+  if ((await countSaved(target, by, now)) !== changes.length || (await countMismatches(target)) > 0) {
+    throw new Error("Some links are missing. Run the import again; it adds only what is not there yet.");
+  }
+  console.log(`Added and checked ${good.length} links.`);
+});
