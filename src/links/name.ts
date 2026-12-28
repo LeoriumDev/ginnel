@@ -25,7 +25,7 @@ export function parseName(input: string): { name: string } | { problem: NameProb
  * Punctuation and invisible characters at the end of a text. Chat apps often make those after an address part of the
  * link. No name ends with any.
  */
-export const LOOSE_END = /[\p{P}\p{Z}\p{Cf}<>|`]+$/u;
+export const LOOSE_END = /[\p{P}\p{Z}\p{Cf}\p{Default_Ignorable_Code_Point}<>|`]+$/u;
 
 /** Whether a visitor used the plain address or the one inside a QR code. */
 export type Via = "link" | "qr";
@@ -49,6 +49,13 @@ export function readPath(pathname: string): { name: string; via: Via } | undefin
 // No vowels, so no words appear by accident, and nothing that looks alike in print (0 o, 1 l i).
 const RANDOM_LETTERS = "23456789bcdfghjkmnpqrstvwxyz";
 export const RANDOM_LENGTH = { shortest: 4, usual: 6, longest: 20 } as const;
+
+const RANDOM_SHAPE = new RegExp(`^[${RANDOM_LETTERS}]{${RANDOM_LENGTH.shortest},${RANDOM_LENGTH.longest}}$`);
+
+/** Whether randomName can have made this name. */
+export function looksRandom(name: string): boolean {
+  return RANDOM_SHAPE.test(name);
+}
 
 export function randomName(length: number, randomBytes: (count: number) => Uint8Array): string {
   // Bytes above the last full multiple are skipped; keeping them would make some letters more likely.

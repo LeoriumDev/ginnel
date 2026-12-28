@@ -15,7 +15,7 @@ export const SourcesPage: FC<{ email: string; message?: Message | undefined; sou
     <form method="post" action="/sources" class="inline raised">
       <label>
         New source <small>letters, digits and “-”</small>
-        <input name="name" required maxlength={32} autocapitalize="none" spellcheck={false} />
+        <input name="name" required autocapitalize="none" spellcheck={false} />
       </label>
       <button type="submit" name="action" value="add">
         Add source

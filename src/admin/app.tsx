@@ -8,7 +8,7 @@ import { parseSource } from "../clicks/visitor.ts";
 import type { Config } from "../config.ts";
 import { type DestinationProblem, parseDestination } from "../links/destination.ts";
 import { ID } from "../links/id.ts";
-import { type NameProblem, RANDOM_LENGTH, parseName, randomName } from "../links/name.ts";
+import { type NameProblem, RANDOM_LENGTH, looksRandom, parseName, randomName } from "../links/name.ts";
 import {
   type Link,
   type NewChange,
@@ -239,7 +239,7 @@ admin.post("/links", async (c) => {
     if (outcome.ok) return c.redirect(savedAddress(input.linkId, "created", input.changeId), 303);
     // After a double click, the first try saved the link under another random name than this one.
     const saved = random && outcome.reason === "stale" ? await getChange(db, input.linkId, input.changeId) : undefined;
-    if (saved?.url === destination.url && saved.note === input.note) {
+    if (saved && looksRandom(saved.name) && saved.url === destination.url && saved.note === input.note) {
       return c.redirect(savedAddress(input.linkId, "repeated", input.changeId), 303);
     }
     if (outcome.reason === "stale")

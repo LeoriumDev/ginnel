@@ -68,13 +68,17 @@ describe("a new link", () => {
       [blank, "Create link"],
       [existing, "Save changes"],
     ] as const) {
-      expect(page.limits(button)).not.toHaveProperty("url");
-      expect(page.limits(button)).not.toHaveProperty("note");
+      expect(page.limits(button)).toEqual({});
       const long = await page.press(button, { url });
       expect([long.status, long.message()]).toEqual([400, expect.stringContaining("too long")]);
       expect(Object.fromEntries(long.fields(button))["url"]).toBe(url);
       expect((await page.press(button, { url: "example.com", note })).message()).toContain("at most 1,000");
+      const name = "x".repeat(101);
+      expect((await page.press(button, { url: "example.com", name })).message()).toContain("at most 100");
     }
+    const sources = await Page.open("/sources");
+    expect(sources.limits("Add source")).toEqual({});
+    expect((await sources.press("Add source", { name: "x".repeat(33) })).message()).toContain("at most 32");
   });
 
   test("sent again after the link was edited, it does not make a second link", async () => {
@@ -108,7 +112,22 @@ describe("a new link", () => {
     await adminPost(`/links/${link.id}`, edited);
     for (let count = 0; count < 100; count++) await edit(await row(link.id), { note: `later ${count}` });
     expect((await old.press("Save changes", { note: "old" })).message()).toContain("This change was saved");
-    expect(await states()).toEqual({ bbbbbb: "active" });
+    // Now the old form no longer matches the link's state, which makes the save itself fail.
+    await setState(await row(link.id), "deleted");
+    const refused = await old.press("Save changes", { note: "old" });
+    expect([refused.status, refused.message()]).toEqual([409, expect.stringContaining("This change was saved")]);
+    expect(await states()).toEqual({ bbbbbb: "deleted" });
+  });
+
+  test("used again without the chosen name, it does not claim to have made a random one", async () => {
+    const page = await Page.open("/");
+    const values = { url: "https://example.com/", note: "" };
+    const made = await page.press("Create link", { ...values, name: "docs/setup" });
+    for (const url of [values.url, "https://example.com/new"]) {
+      await edit(await row(made.path.slice(7, 43)), { url });
+      const again = await page.press("Create link", { ...values, name: "" });
+      expect([again.status, again.message()]).toEqual([409, expect.stringContaining("already used")]);
+    }
   });
 });
 
@@ -552,6 +571,8 @@ describe("the list", () => {
       "https://go.localhost/docs/setup",
       "https://GO.localhost/docs/setup/?tag=discord",
       "https://go.localhost/q/docs/setup",
+      "https://go.localhost:443/docs/setup",
+      "http://go.localhost:8787/docs/setup",
     ])
       expect(await found(text), text).toContain(setup);
     // "q" is no name, but the start of some.
@@ -586,6 +607,8 @@ describe("the list", () => {
       ["https://münchen.example/Straße?a=ü", "german"],
       ["https://example.com?ref=it's|here", "quote"],
       ["HTTPS://Example.com?ref", "quote"],
+      ["example.com?ref=it's|here", "quote"],
+      ["example.com?ref", "quote"],
     ] as const) {
       const page = await (await Page.open("/")).press("Search", { text });
       expect(

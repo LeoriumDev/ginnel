@@ -62,6 +62,7 @@ describe("paths visitors open", () => {
           "」",
           "/.",
           "\u200b",
+          "\ufe0f",
           "\u200e.",
           "\u2060",
         ),

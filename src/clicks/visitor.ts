@@ -33,13 +33,16 @@ export function countryOf(request: Request): string {
 
 /** The owner's label for where a link was shared: "?tag=discord", or "?utm_source=discord". */
 export function sourceOf(query: URLSearchParams): string {
-  // Names may be in capital letters, as everywhere else in a short address.
-  const valueOf = (name: string) => query.get(name) ?? [...query].find(([key]) => key.toLowerCase() === name)?.[1];
-  const label = (valueOf("tag") ?? valueOf("utm_source") ?? "").trim().toLowerCase();
+  // Some apps turn the whole address into capital letters.
+  const inAnyCase = (name: string) => [...query].find(([key]) => key.toLowerCase() === name)?.[1];
+  const value = query.get("tag") ?? query.get("utm_source") ?? inAnyCase("tag") ?? inAnyCase("utm_source") ?? "";
+  const label = value.trim().toLowerCase();
   if (label === "") return "";
   // Far longer than any label. Searching through long nonsense would take seconds.
   if (label.length > 100) return UNKNOWN_SOURCE;
-  return parseSource(label) ?? parseSource(label.replace(LOOSE_END, "")) ?? UNKNOWN_SOURCE;
+  // Unlike a name, a label can end with "-".
+  const clean = label.replace(LOOSE_END, (end) => end.replace(/[^-].*$/su, ""));
+  return parseSource(label) ?? parseSource(clean) ?? UNKNOWN_SOURCE;
 }
 
 /** Stands for every tag the owner did not register. Not a possible label, so it cannot be faked. */

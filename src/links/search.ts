@@ -16,8 +16,9 @@ export function spellings(text: string, linkHost: string): Spellings {
   const typed = text.toWellFormed().toLowerCase();
   const path = text.toWellFormed().replace(/[^!-~]+/g, encodeURIComponent);
   const complete = /^https?:\/\//i.test(text);
-  // Plain ASCII that is only part of an address is saved as it is typed.
-  const url = complete || path !== text ? URL.parse(complete ? text : `https://${text}`) : null;
+  // Plain ASCII that is only part of an address is searched for as it is typed. "example.com?a=1" is saved with a "/".
+  const changes = complete || path !== text || /^[^/?#]+[?#]/.test(text);
+  const url = changes ? URL.parse(complete ? text : `https://${text}`) : null;
   // Some signs become a full stop in a hostname, which every address has.
   const known = url !== null && /[a-z0-9]/.test(url.hostname);
   // A complete address keeps its "https://" and "/", so "https://example.com/" does not find "https://sub.example.com/".
@@ -28,7 +29,7 @@ export function spellings(text: string, linkHost: string): Spellings {
 
 /** The name in "/docs/setup" or "https://go.example.com/docs/setup?tag=discord", as the pages show and copy it. */
 function nameIn(text: string, linkHost: string): string | undefined {
-  const address = text.replace(/^https?:\/\//, "");
+  const address = text.replace(/^https?:\/\//, "").replace(/^([^/:]+):\d+(?=\/)/, "$1");
   const path = address.startsWith(`${linkHost}/`) ? address.slice(linkHost.length) : text;
   if (!path.startsWith("/")) return undefined;
   const place = path.replace(/[?#].*$/s, "");

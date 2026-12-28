@@ -57,7 +57,8 @@ if (all) {
 
 // When the login has ended, Cloudflare Access answers a form with a redirect to its login page. Chrome refuses to follow
 // it, because the page's rules allow forms to go to this site only. The page then stays as it is and says nothing.
-// The login can also end just after saving, so this cannot promise that nothing was saved. Sending a form twice is safe.
+// The login can also end just after saving, so this cannot promise that nothing was saved. A link's form can be sent twice
+// without a second effect.
 let sent;
 let notice;
 document.addEventListener("submit", (event) => (sent = event.target));

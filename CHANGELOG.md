@@ -8,9 +8,9 @@ The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). [COMP
 
 - Opening the page of a busy link could use up the free plan's daily database limit, which stops every link until midnight UTC. Chrome loaded all of its statistics in advance
 - After the login ended, Chrome did nothing when a form was sent. The page now says so and keeps what was typed
-- An address longer than 4,096 characters was cut off when it was pasted, and the link then led somewhere else. It is refused now
+- An address longer than 4,096 characters was cut off when it was pasted, and the link then led somewhere else. It is refused now, like a name, note or source that is too long
 - Sending the form for a random name again, after the link was edited, could create a second link
-- The search finds links by `/name` and by their whole short address, and destinations with letters such as é or 中. Long texts are searched for as well
+- The search finds links by `/name` and by their whole short address, and destinations with letters such as é or 中 (in a hostname, only by the whole part between two dots). Long texts are searched for as well
 - The average per day no longer counts days before the link existed
 - `?tag=` counts correctly if a chat app added punctuation to the address, or if it is written in capital letters. An invisible character after a name no longer breaks the link
 - The page of a link could show a state that did not match its history, if another tab changed it at that moment

@@ -94,14 +94,7 @@ export const LinksPage: FC<{
           Name <small>leave empty for a random one</small>
           <span class="prefixed">
             <span aria-hidden="true">{props.host}/</span>
-            <input
-              name="name"
-              value={input.name}
-              maxlength={101}
-              autocapitalize="none"
-              autocomplete="off"
-              spellcheck={false}
-            />
+            <input name="name" value={input.name} autocapitalize="none" autocomplete="off" spellcheck={false} />
           </span>
         </label>
         <label>

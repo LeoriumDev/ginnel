@@ -148,14 +148,7 @@ export const LinkPage: FC<{
               </label>
               <label>
                 Name <small>the old name keeps working</small>
-                <input
-                  name="name"
-                  value={input.name}
-                  required
-                  maxlength={101}
-                  autocapitalize="none"
-                  spellcheck={false}
-                />
+                <input name="name" value={input.name} required autocapitalize="none" spellcheck={false} />
               </label>
               <label>
                 Note
