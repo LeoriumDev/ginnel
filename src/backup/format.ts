@@ -140,20 +140,37 @@ export interface Difference {
 export function compare(before: Backup, now: Backup): Difference[] {
   const [old, current] = [byLink(before), byLink(now)];
   const differences: Difference[] = [];
+  // A file from before collections has none, which says nothing about them.
+  const collections = [before, now].map(
+    (backup) => new Map(before.collections.length > 0 ? backup.collections.map((one) => [one.link_id, one.name]) : []),
+  );
   for (const [id, changes] of old) {
     const others = current.get(id);
     const name = changes.at(-1)?.name ?? "";
     const known = new Map(others?.map((change) => [change.id, JSON.stringify(change)]));
     const lost = changes.filter((change) => !known.has(change.id)).length;
+    const places = collections.map((names) => names.get(id));
+    const [place, placeNow] = places.map((one) =>
+      places[0] === places[1]
+        ? ""
+        : one === undefined
+          ? ", in no collection"
+          : `, in the collection ${JSON.stringify(one)}`,
+    );
     const altered = changes.filter((change) => known.has(change.id) && known.get(change.id) !== JSON.stringify(change));
     if (!others) differences.push({ name, what: "missing now", before: describe(changes), now: "" });
-    else if (lost > 0 || altered.length > 0 || !same(changes, others)) {
+    else if (lost > 0 || altered.length > 0 || !same(changes, others) || place !== placeNow) {
       const history =
         (lost > 0 ? `, without ${lost} of its earlier changes` : "") +
         (altered.length > 0 && describe(changes) === describe(others)
           ? `, with ${altered.length} of its changes altered`
           : "");
-      differences.push({ name, what: "different now", before: describe(changes), now: describe(others) + history });
+      differences.push({
+        name,
+        what: "different now",
+        before: describe(changes) + place,
+        now: describe(others) + placeNow + history,
+      });
     }
   }
   for (const [id, changes] of current) {

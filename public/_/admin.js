@@ -71,7 +71,13 @@ document.addEventListener("submit", (event) => (sent = event.target));
 document.addEventListener("securitypolicyviolation", (event) => {
   if (event.effectiveDirective !== "form-action" || !sent) return;
   // A search has nothing to lose, so it can go to the login page and come back.
-  if (sent.method === "get") return location.assign(`${sent.action}?${new URLSearchParams(new FormData(sent))}`);
+  if (sent.method === "get") {
+    const address = new URL(sent.action);
+    address.search = new URLSearchParams(new FormData(sent));
+    // With a "#" part, an address that is open already would not be loaded again.
+    address.hash = "";
+    return location.assign(address);
+  }
   // "Changes saved" would contradict this one. A problem stays, because it can contain what was not saved earlier.
   document.querySelector(".message.done")?.remove();
   notice?.remove();

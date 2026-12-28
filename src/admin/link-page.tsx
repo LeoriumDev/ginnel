@@ -61,6 +61,8 @@ export const LinkPage: FC<{
   changeId: () => string;
   history: { changes: Change[]; names: string[] };
   sources: string[];
+  /** The collection the link is in, and what the form shows. */
+  was: string;
   collection: string;
   /** The names of all collections. */
   collections: string[];
@@ -108,7 +110,7 @@ export const LinkPage: FC<{
 
       <div class="columns">
         <section class="clicks" aria-labelledby="clicks">
-          <Numbers statistics={props.statistics} view={props.view} settings={settings} link={link}>
+          <Numbers statistics={props.statistics} view={props.view} today={props.today} settings={settings} link={link}>
             <div class="heading">
               <h2 id="clicks">Clicks</h2>
               <nav class="segments" aria-label="Range">
@@ -213,6 +215,7 @@ export const LinkPage: FC<{
               <button type="submit">Save changes</button>
             </form>
             <form method="post" action={`/links/${link.id}/collection`} class="stack">
+              <input type="hidden" name="was" value={props.was} />
               <CollectionField name={props.collection} collections={props.collections} />
               <button type="submit" class="secondary">
                 Save collection
@@ -336,9 +339,14 @@ const FILTERS = [
   { key: "device", title: "Device", label: capital },
 ] as const;
 
-const Numbers: FC<{ statistics: Statistics; view: View; settings: Settings; link: Link; children?: Child }> = (
-  props,
-) => {
+const Numbers: FC<{
+  statistics: Statistics;
+  view: View;
+  today: string;
+  settings: Settings;
+  link: Link;
+  children?: Child;
+}> = (props) => {
   const { statistics, view, settings, link } = props;
   const filters = FILTERS.filter(({ key }) => view[key] !== undefined);
   const chosen = filters.length > 0 || isCustom(view);
@@ -362,7 +370,7 @@ const Numbers: FC<{ statistics: Statistics; view: View; settings: Settings; link
         )}
         <Metrics
           statistics={statistics}
-          sinceFirst={!isCustom(view) && view.range === "all"}
+          today={props.today}
           created={dayIn(settings.timeZone, new Date(link.created_at))}
         />
         {statistics.clicks === 0 ? (
@@ -447,15 +455,11 @@ const Numbers: FC<{ statistics: Statistics; view: View; settings: Settings; link
 };
 
 /** The total, and beside it what stands out in the range. */
-const Metrics: FC<{ statistics: Statistics; sinceFirst: boolean; created: string }> = ({
-  statistics,
-  sinceFirst,
-  created,
-}) => {
-  const { clicks, days, from, to } = statistics;
+const Metrics: FC<{ statistics: Statistics; today: string; created: string }> = ({ statistics, today, created }) => {
+  const { clicks, days, from, to, sinceFirst } = statistics;
   const best = days.reduce((most, day) => (day.clicks > most.clicks ? day : most), { value: "", clicks: 0 });
   const qr = statistics.vias.find((row) => row.value === "qr")?.clicks ?? 0;
-  // Days before the link existed would make the average too low. "All time" starts with the first click, not with the link.
+  // Days before the link existed would make the average too low. A range without a first day starts with the first click, not with the link.
   const start = sinceFirst || created > from ? created : from;
   // After the time zone was moved, the first click can belong to a day before the link's.
   const first = days.find((day) => day.clicks > 0)?.value ?? start;
@@ -471,7 +475,8 @@ const Metrics: FC<{ statistics: Statistics; sinceFirst: boolean; created: string
             <strong>{formatNumber(Math.round(average * 10) / 10)}</strong> a day on average
           </p>
           <p>
-            <strong>{formatNumber(best.clicks)}</strong> on the best day, {formatDate(best.value, "UTC", new Date(to))}
+            <strong>{formatNumber(best.clicks)}</strong> on the best day,{" "}
+            {formatDate(best.value, "UTC", new Date(today))}
           </p>
           <p>
             <strong>{formatNumber(qr)}</strong> through the QR code

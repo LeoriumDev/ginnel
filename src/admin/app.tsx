@@ -8,7 +8,7 @@ import { parseSource } from "../clicks/visitor.ts";
 import type { Config } from "../config.ts";
 import { type DestinationProblem, parseDestination } from "../links/destination.ts";
 import { parseCollection } from "../links/collection-name.ts";
-import { getCollection, listCollections, setCollection } from "../links/collections.ts";
+import { getCollections, listCollections, setCollection } from "../links/collections.ts";
 import { ID } from "../links/id.ts";
 import { type NameProblem, RANDOM_LENGTH, looksRandom, parseName, randomName } from "../links/name.ts";
 import {
@@ -147,7 +147,10 @@ admin.use(async (c, next) => {
 const SearchQuery = z.object({
   text: text(LONGEST_URL).catch(""),
   state: z.enum(["active", "deleted", "blocked"]).catch("active"),
-  collection: text(50).catch(""),
+  collection: z
+    .string()
+    .catch("")
+    .transform((value) => parseCollection(value) ?? ""),
   sort: z.enum(Object.keys(SORTS) as [keyof typeof SORTS]).catch("newest"),
   page: z.coerce.number().int().min(1).max(100_000).catch(1),
 });
@@ -285,33 +288,26 @@ const LinkQuery = z.object({
   device: onlyValue,
 });
 
-/** The most days that are drawn, about ten years. */
-const LONGEST_RANGE = 3653;
-
-/** The days to show. Days typed in the wrong order are turned around, and the future is left out. */
+/** The days to show, with two days typed in the wrong order turned around. */
 function chosenDays({ range, from, to }: z.infer<typeof LinkQuery>, today: string) {
   if (from === undefined && to === undefined) {
     return { from: range === "all" ? undefined : addDays(today, 1 - Number(range)) };
   }
-  if (from === undefined) return { from, to: to! < today ? to : undefined };
-  const [first, last] = [from, to ?? today].map((one) => (one < today ? one : today)).toSorted() as [string, string];
-  const earliest = addDays(last, 1 - LONGEST_RANGE);
-  // Until today means until now, so nothing is cut off.
-  return { from: first < earliest ? earliest : first, to: last < today ? last : undefined };
+  return from !== undefined && to !== undefined && from > to ? { from: to, to: from } : { from, to };
 }
 
 async function linkPage(
   c: Context<Env>,
   known: Link,
-  options: { message?: Message; input?: EditInput; status?: 200 | 400 | 409 } = {},
+  options: { message?: Message; input?: EditInput; collection?: string; status?: 200 | 400 | 409 } = {},
 ) {
   const { db, config, now, newId } = c.env;
   const view = LinkQuery.parse(c.req.query());
-  const [history, sources, settings, collection, collections] = await Promise.all([
+  const [history, sources, settings, own, collections] = await Promise.all([
     getHistory(db, known.id),
     listSources(db),
     readSettings(db),
-    getCollection(db, known.id),
+    getCollections(db, [known.id]),
     listCollections(db),
   ]);
   // The link can have changed since it was first read. The page must not mix two moments.
@@ -337,7 +333,8 @@ async function linkPage(
       changeId={newId}
       history={history}
       sources={sources}
-      collection={collection}
+      was={own.get(link.id) ?? ""}
+      collection={options.collection ?? own.get(link.id) ?? ""}
       collections={collections}
       settings={settings}
       view={view}
@@ -470,41 +467,73 @@ const COLLECTION_PROBLEM: Message = {
   text: "The name of a collection can have at most 50 characters.",
 };
 
+const NewCollection = z.object({ collection: z.string(), was: z.string() });
+
 admin.post("/links/:id/collection", async (c) => {
-  const [link, form] = [await wantedLink(c), z.object({ collection: z.string() }).safeParse(await c.req.parseBody())];
+  const [link, form] = [await wantedLink(c), NewCollection.safeParse(await c.req.parseBody())];
   if (!link) return c.notFound();
   if (!form.success) return badForm(c);
-  const name = parseCollection(form.data.collection);
-  if (name === undefined) return linkPage(c, link, { message: COLLECTION_PROBLEM, status: 400 });
-  await setCollection(c.env.db, [link.id], name);
+  const { collection, was } = form.data;
+  const name = parseCollection(collection);
+  if (name === undefined) return linkPage(c, link, { message: COLLECTION_PROBLEM, collection, status: 400 });
+  if (!(await setCollection(c.env.db, [{ id: link.id, was }], name))) {
+    const message: Message = {
+      kind: "problem",
+      text: `Not saved: the collection was changed elsewhere since. The page shows it as it is now. You chose “${name}”.`,
+    };
+    return linkPage(c, link, { message, status: 409 });
+  }
   return c.redirect(savedAddress(link.id, "collection", link.change_id), 303);
 });
 
-const Collect = z.object({ collection: z.string(), link: z.array(id).min(1).max(50) });
+/** The ID of a link, a space, and the collection it was in. */
+const collected = z
+  .string()
+  .transform((value) => ({ id: value.slice(0, value.indexOf(" ")), was: value.slice(value.indexOf(" ") + 1) }))
+  .pipe(z.object({ id, was: z.string() }));
+const Collect = z.object({ collection: z.string(), link: z.array(collected).min(1).max(50) });
 
 admin.post("/bulk/collect", async (c) => {
-  const { db } = c.env;
   const body = await c.req.parseBody({ all: true });
   const form = Collect.safeParse({ collection: body["collection"], link: [body["link"] ?? []].flat() });
   if (!form.success) return badForm(c);
-  const name = parseCollection(form.data.collection);
+  const { collection, link } = form.data;
+  const name = parseCollection(collection);
   if (name === undefined) {
-    const [links, collections] = [await getLinks(db, form.data.link), await listCollections(db)];
-    const typed = form.data.collection;
-    return c.html(
-      <CollectPage
-        email={c.var.email}
-        message={COLLECTION_PROBLEM}
-        links={links}
-        name={typed}
-        collections={collections}
-      />,
-      400,
+    const links = await getLinks(
+      c.env.db,
+      link.map((one) => one.id),
     );
+    return collectPage(c, links, { message: COLLECTION_PROBLEM, name: collection });
   }
-  await setCollection(db, form.data.link, name);
-  return c.redirect(`/?${new URLSearchParams({ collection: name, done: "collection" }).toString()}`, 303);
+  if (!(await setCollection(c.env.db, link, name))) {
+    return linksPage(c, { message: CHANGED_MEANWHILE, status: 409 });
+  }
+  // All of them come from one list, which only shows links of one state.
+  const state = (await getLink(c.env.db, link[0]!.id))?.state ?? "active";
+  return c.redirect(`/?${new URLSearchParams({ state, collection: name, done: "collection" }).toString()}`, 303);
 });
+
+async function collectPage(c: Context<Env>, links: Link[], problem?: { message: Message; name: string }) {
+  const [was, collections] = [
+    await getCollections(
+      c.env.db,
+      links.map((link) => link.id),
+    ),
+    await listCollections(c.env.db),
+  ];
+  return c.html(
+    <CollectPage
+      email={c.var.email}
+      message={problem?.message}
+      links={links}
+      was={was}
+      name={problem?.name}
+      collections={collections}
+    />,
+    problem ? 400 : 200,
+  );
+}
 
 async function savedMessage(c: Context<Env>, link: Link): Promise<Message | undefined> {
   const change = c.req.query("change");
@@ -568,14 +597,10 @@ admin.post("/bulk", async (c) => {
   if (found.length !== seen.size || found.some((link) => seen.get(link.id) !== link.change_id)) {
     return linksPage(c, { message: CHANGED_MEANWHILE, status: 409 });
   }
-  if (action === "collect" && found.length > 0) {
-    const [first] = found;
-    const [name, collections] = [await getCollection(c.env.db, first!.id), await listCollections(c.env.db)];
-    return c.html(<CollectPage email={c.var.email} links={found} name={name} collections={collections} />);
-  }
-  const links = action === "collect" ? [] : found.filter((link) => link.state !== ACTIONS[action].state);
-  if (action === "collect" || links.length === 0)
+  const links = action === "collect" ? found : found.filter((link) => link.state !== ACTIONS[action].state);
+  if (links.length === 0)
     return linksPage(c, { message: { kind: "problem", text: "Select at least one link first." }, status: 400 });
+  if (action === "collect") return collectPage(c, links);
   return c.html(
     <BulkPage email={c.var.email} action={action} links={links.map((link) => ({ link, changeId: c.env.newId() }))} />,
   );
@@ -670,20 +695,17 @@ admin.post("/settings", async (c) => {
   const body = await c.req.parseBody();
   const form = SettingsForm.safeParse(body);
   if (!form.success) return badForm(c);
-  const { statistics, time_zone, random_length, plan, search_engines } = form.data;
+  const { time_zone } = form.data;
   const before = SETTING_KEYS.map((key) => [key, body[`was_${key}`]]).filter(([, value]) => typeof value === "string");
   const was = Object.fromEntries(before) as SettingValues;
   if (!isTimeZone(time_zone)) {
+    // What the form did not send stays as it is stored.
+    const stored = toValues(await readSettings(c.env.db));
+    const typed = Object.fromEntries(Object.entries(form.data).filter(([, value]) => value !== undefined));
     return settingsPage(
       c,
       { kind: "problem", text: "This time zone is not known. An example is Asia/Taipei." },
-      {
-        settings: {
-          ...toSettings({ statistics, time_zone, random_length, plan, search_engines }),
-          timeZone: time_zone,
-        },
-        was,
-      },
+      { settings: { ...toSettings({ ...stored, ...typed }), timeZone: time_zone }, was: { ...stored, ...was } },
     );
   }
   // Only what was changed in this form, so an old tab cannot turn statistics back on by accident.

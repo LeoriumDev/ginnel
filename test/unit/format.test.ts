@@ -46,4 +46,6 @@ test("long ranges are joined into weeks that end today, then into calendar month
   expect(toBars(until("2026-12-24", 90), "Day").bars).toHaveLength(90);
   expect(toBars(until("2026-12-24", 24), "Week").bars).toHaveLength(4);
   expect(toBars(until("2026-12-24", 3650), "Day").unit).toBe("Month");
+  const labels = toBars(until("2026-12-24", 372), "Week").bars.map((bar) => bar.label);
+  expect(new Set(labels).size).toBe(labels.length);
 });

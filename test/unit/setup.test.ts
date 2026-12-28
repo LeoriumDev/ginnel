@@ -222,6 +222,14 @@ describe("the setup", () => {
     expect(world.versions).toEqual([]);
   });
 
+  test("an older Ginnel works with the tables of a newer one", async () => {
+    const world = await finished();
+    world.migrates = false;
+    world.tables = { links: 10, schema: "9" };
+    await world.setup();
+    expect(world.versions).toHaveLength(1);
+  });
+
   test("notices that the person did not want to deploy after all", async () => {
     const world = new World();
     world.deploys = false;

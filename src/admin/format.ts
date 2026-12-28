@@ -87,7 +87,12 @@ export function toBars(days: readonly Share[], wanted?: Unit): { unit: Unit; bar
       const label =
         unit === "Month"
           ? formatDay(day.value, { month: "short", year: "numeric" })
-          : formatDay(day.value, { day: "numeric", month: "short" });
+          : formatDay(day.value, {
+              day: "numeric",
+              month: "short",
+              // The same day of two years would look the same.
+              ...(days.length > 364 ? { year: "numeric" } : {}),
+            });
       bars.set(key, { label: unit === "Week" ? `Week of ${label}` : label, clicks: day.clicks });
     }
   });

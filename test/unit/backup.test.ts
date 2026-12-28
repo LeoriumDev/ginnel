@@ -30,7 +30,7 @@ function sample(notes: string[], renamed = false): Backup {
     format: "ginnel-backup",
     version: 1,
     created_at: "2026-12-24T00:00:00.000Z",
-    settings: { statistics: "off", time_zone: "Asia/Taipei", random_length: "8", plan: "paid" },
+    settings: { statistics: "off", time_zone: "Asia/Taipei", random_length: "8", plan: "paid", search_engines: "show" },
     sources: ["discord", "youtube"],
     changes: notes.flatMap((note, index) => [change(index + 1, 1, note), change(index + 1, 2, "")]),
     collections: [{ link_id: id(1), name: "Summer; 夏" }],
@@ -165,6 +165,16 @@ test("the comparison names missing, changed and new links", () => {
   const altered = { ...full, changes: [{ ...first!, url: "https://example.com/other" }, ...rest] };
   expect(compare(full, altered)).toHaveLength(1);
   expect(compare(full, altered)[0]?.now).toContain("with 1 of its changes altered");
+
+  // A link that lost its collection. A file from 0.1 has none, which says nothing.
+  const collected = { ...old, collections: [{ link_id: change.link_id, name: "Summer" }] };
+  expect(compare(collected, { ...old, collections: [] })).toMatchObject([
+    {
+      before: expect.stringMatching(/^active, \/n1, .*, in the collection "Summer"$/),
+      now: expect.stringMatching(/, in no collection$/),
+    },
+  ]);
+  expect(compare({ ...old, collections: [] }, collected)).toEqual([]);
 
   const passing = { ...old, changes: [{ ...change, note: 'a "b"', pass: "all" as const }] };
   const plain = { ...old, changes: [{ ...change, note: "" }] };

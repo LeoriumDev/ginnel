@@ -59,7 +59,7 @@ export async function setup(tools: Tools, options: { check: boolean; deploy: boo
 
   if (live !== undefined && !options.paid) await checkSize(tools, options.deploy ? "update" : "setup");
   await run("wrangler", ["d1", "migrations", "apply", "DB", "--remote"], "show");
-  if (Number((await readSize(tools))?.schema) !== (await countMigrations())) {
+  if (!(Number((await readSize(tools))?.schema) >= (await countMigrations()))) {
     throw new Error("The tables were not changed, so nothing was deployed. Run this again and answer yes.");
   }
 

@@ -102,7 +102,8 @@ test("after the login ended, a form says so, keeps what was typed and can be sen
 }) => {
   const name = unique();
   await create(page, name, "https://example.com/");
-  const { origin } = new URL(page.url());
+  const { origin, pathname } = new URL(page.url());
+  const statistics = origin + pathname;
   // The browser reports the redirect it refused.
   const refused = /Content Security Policy directive: "form-action 'self'"/;
   await context.addCookies([{ name: "login", value: "ended", url: origin }]);
@@ -138,6 +139,18 @@ test("after the login ended, a form says so, keeps what was typed and can be sen
     await page.getByPlaceholder("Search").fill(name);
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/^http:\/\/login\.localhost:/);
+
+    // Neither do chosen days, which keep the other choices. The first request is the form's own, which was refused.
+    await context.clearCookies({ name: "login" });
+    await page.goto(`${statistics}?country=TW`);
+    await page.getByText("Other days").click();
+    await page.getByLabel("From").fill("2026-01-01");
+    await context.addCookies([{ name: "login", value: "ended", url: origin }]);
+    let asked = 0;
+    page.on("request", (request) => (asked += request.url().endsWith("?country=TW&from=2026-01-01&to=") ? 1 : 0));
+    await page.getByRole("button", { name: "Show", exact: true }).click();
+    await expect(page).toHaveURL(/^http:\/\/login\.localhost:/);
+    expect(asked).toBe(2);
   }
   await expect.poll(() => problems.some((problem) => refused.test(problem))).toBe(true);
   problems = problems.filter((problem) => !refused.test(problem));

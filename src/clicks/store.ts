@@ -1,5 +1,5 @@
 import type { Via } from "../links/name.ts";
-import { addDays } from "./day.ts";
+import { addDays, countDaysBetween } from "./day.ts";
 import { type Device, type Kind, UNKNOWN_SOURCE } from "./visitor.ts";
 
 /** "off" stores nothing about visits. "basic" stores daily counts. */
@@ -53,6 +53,8 @@ export interface Share {
 export interface Statistics {
   from: string;
   to: string;
+  /** Whether the days start with the first click and not with a chosen day. */
+  sinceFirst: boolean;
   clicks: number;
   /** Every day of the range, also those without clicks. */
   days: Share[];
@@ -76,6 +78,9 @@ const PARTS = ["source", "device", "via", "name", "kind"] as const;
 
 const mostFirst = (shares: Share[]): Share[] =>
   shares.toSorted((a, b) => b.clicks - a.clicks || (a.value < b.value ? -1 : 1));
+
+/** A longer range starts with the first click. About three years. */
+const LONGEST_RANGE = 1100;
 
 /** Statistics of one link. Without "from" they start with its first click, and without "to" they end today. */
 export async function readStatistics(
@@ -110,13 +115,17 @@ export async function readStatistics(
   const perDay = new Map(days.map((row) => [row.value, row.clicks]));
   const known = [...perDay.keys()].toSorted();
   // After the time zone was moved, the newest clicks can belong to a day that has not started there yet.
-  const to = range.to ?? [range.today, known.at(-1) ?? ""].toSorted()[1] ?? range.today;
-  const from = range.from ?? known[0] ?? to;
+  const newest = [range.today, known.at(-1) ?? ""].toSorted()[1] ?? range.today;
+  const to = range.to !== undefined && range.to < newest ? range.to : newest;
+  // Before the first click there is nothing to see, and a list of every day since year 1 would take too long.
+  const sinceFirst = range.from === undefined || countDaysBetween(range.from, to) > LONGEST_RANGE;
+  const from = sinceFirst || range.from === undefined ? (known[0] ?? to) : range.from < to ? range.from : to;
   const filled: Share[] = [];
   for (let day = from; day <= to; day = addDays(day, 1)) filled.push({ value: day, clicks: perDay.get(day) ?? 0 });
   return {
     from,
     to,
+    sinceFirst,
     clicks: days.reduce((sum, row) => sum + row.clicks, 0),
     days: filled,
     sources: shares("source"),

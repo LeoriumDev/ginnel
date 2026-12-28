@@ -453,7 +453,7 @@ describe("statistics", () => {
     ] as const) {
       page = await page.follow(range);
       expect(page.current("Range")).toBe(range);
-      expect(page.text).toContain(`Clicks 7 days 28 days 90 days All time ${total} clicks`);
+      expect(page.text).toContain(`Clicks 7 days 28 days 90 days All time Other days From To Show ${total} clicks`);
     }
   });
 

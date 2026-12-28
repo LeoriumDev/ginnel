@@ -223,6 +223,7 @@ export const LinksPage: FC<{
                             <Name name={link.name} state={link.state} />
                           </a>
                           <CopyButton text={`https://${props.host}/${link.name}`} label={link.name} class="mini" />
+                          {link.collection !== null && <span class="badge">{link.collection}</span>}
                         </span>
                         <span class="target cut" title={link.url}>
                           {link.url.replace(/^https?:\/\/(?:www\.)?/, "")}
@@ -230,7 +231,6 @@ export const LinksPage: FC<{
                       </span>
                     </td>
                     <td class="remark">
-                      {link.collection !== null && <span class="badge">{link.collection}</span>}
                       <span class="cut" title={link.note}>
                         {link.note}
                       </span>
@@ -332,35 +332,49 @@ export const CollectPage: FC<{
   email: string;
   message?: Message | undefined;
   links: Link[];
+  /** The collection each link is in now, by its ID. */
+  was: Map<string, string>;
   collections: string[];
-  name: string;
-}> = (props) => (
-  <Page title="Collection" section="links" email={props.email} message={props.message}>
-    <div class="raised narrow">
-      <h1>Put {props.links.length === 1 ? "1 link" : `${formatNumber(props.links.length)} links`} into a collection</h1>
-      <ul class="chosen">
-        {props.links.slice(0, EXAMPLES).map((link) => (
-          <li>
-            <Name name={link.name} state={link.state} />
-          </li>
-        ))}
-      </ul>
-      {props.links.length > EXAMPLES && <p>and {formatNumber(props.links.length - EXAMPLES)} more</p>}
-      <form method="post" action="/bulk/collect" class="stack">
-        {props.links.map((link) => (
-          <input type="hidden" name="link" value={link.id} />
-        ))}
-        <CollectionField name={props.name} collections={props.collections} />
-        <div class="row">
-          <button type="submit">Save collection</button>
-          <a class="button secondary" href="/">
-            Cancel
-          </a>
-        </div>
-      </form>
-    </div>
-  </Page>
-);
+  /** What was typed, if it was refused. */
+  name: string | undefined;
+}> = (props) => {
+  const [first = "", ...others] = new Set(props.links.map((link) => props.was.get(link.id) ?? ""));
+  return (
+    <Page title="Collection" section="links" email={props.email} message={props.message}>
+      <div class="raised narrow">
+        <h1>
+          Put {props.links.length === 1 ? "1 link" : `${formatNumber(props.links.length)} links`} into a collection
+        </h1>
+        <ul class="chosen">
+          {props.links.slice(0, EXAMPLES).map((link) => (
+            <li>
+              <Name name={link.name} state={link.state} />
+            </li>
+          ))}
+        </ul>
+        {props.links.length > EXAMPLES && <p>and {formatNumber(props.links.length - EXAMPLES)} more</p>}
+        <form method="post" action="/bulk/collect" class="stack">
+          {props.links.map((link) => (
+            <input type="hidden" name="link" value={`${link.id} ${props.was.get(link.id) ?? ""}`} />
+          ))}
+          {others.length > 0 && (
+            <p>
+              These links are in different collections. Saving moves all of them, and an empty field takes all of them
+              out.
+            </p>
+          )}
+          <CollectionField name={props.name ?? (others.length > 0 ? "" : first)} collections={props.collections} />
+          <div class="row">
+            <button type="submit">Save collection</button>
+            <a class="button secondary" href="/">
+              Cancel
+            </a>
+          </div>
+        </form>
+      </div>
+    </Page>
+  );
+};
 
 export const CollectionField: FC<{ name: string; collections: string[] }> = ({ name, collections }) => (
   <label>

@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { Backup } from "../../src/backup/format.ts";
+import { COLLECTIONS, listCollections, setCollection } from "../../src/links/collections.ts";
 import { saveChanges } from "../../src/links/store.ts";
 import { LONGEST_NOTE, LONGEST_URL, VALUES } from "../../src/links/values.ts";
 import decodeQR from "qr/decode.js";
@@ -682,7 +683,7 @@ describe("pages", () => {
 
   test("links can be put into a collection, one or many, and taken out again", async () => {
     const [one, two, three] = [await create("one"), await create("two"), await create("three")];
-    const saved = await adminPost(`/links/${one.id}/collection`, { collection: "  Summer & sun " });
+    const saved = await adminPost(`/links/${one.id}/collection`, { collection: "  Summer & sun ", was: "" });
     expect([saved.status, saved.headers.get("location")]).toEqual([
       303,
       `/links/${one.id}?done=collection&change=${one.change_id}`,
@@ -694,9 +695,18 @@ describe("pages", () => {
     const chosen: [string, string][] = [one, two].map((link) => ["link", `${link.id} ${link.change_id}`]);
     const ask = await (await adminPost("/bulk", [["action", "collect"], ...chosen])).text();
     expect(ask).toContain("Put 2 links into a collection");
-    const move = (name: string, links = [one, two]) =>
-      adminPost("/bulk/collect", [["collection", name], ...links.map((link): [string, string] => ["link", link.id])]);
-    expect((await move("Winter")).headers.get("location")).toBe("/?collection=Winter&done=collection");
+    expect(ask).toContain(`name="link" value="${one.id} Summer &amp; sun"`);
+    const move = (name: string, was: Record<string, string>) =>
+      adminPost("/bulk/collect", [
+        ["collection", name],
+        ...Object.entries(was).map(([id, collection]): [string, string] => ["link", `${id} ${collection}`]),
+      ]);
+    expect((await move("Winter", { [one.id]: "Summer & sun", [two.id]: "" })).headers.get("location")).toBe(
+      "/?state=active&collection=Winter&done=collection",
+    );
+    const shown = await (await adminGet("/?collection=Winter")).text();
+    expect(shown).toContain('<span class="badge">Winter</span>');
+    expect(shown).toContain("/?state=deleted&amp;collection=Winter");
     const names = async (query: string) =>
       [...(await (await adminGet(`/?sort=name&${query}`)).text()).matchAll(/aria-label="Select ([a-z]+)"/g)].map(
         (match) => match[1],
@@ -708,10 +718,50 @@ describe("pages", () => {
 
     // The link itself did not change, so a form that is open in another tab can still be saved.
     expect(await row(one.id)).toEqual(one);
-    const long = await move("x".repeat(51), [three]);
-    expect([long.status, (await long.text()).includes("x".repeat(51))]).toEqual([400, true]);
-    await move("");
-    expect(await env.DB.prepare("SELECT count(*) AS n FROM collections").first("n")).toBe(0);
+    const now = async () =>
+      (await env.DB.prepare("SELECT name FROM collections ORDER BY name").all()).results.map((found) => found["name"]);
+    // An old form must not undo what was chosen since, not even for one link of many.
+    expect((await adminPost(`/links/${one.id}/collection`, { collection: "Old", was: "Summer & sun" })).status).toBe(
+      409,
+    );
+    expect((await move("Old", { [three.id]: "", [two.id]: "" })).status).toBe(409);
+    expect((await move("Old", { [three.id]: "", nothing: "" })).status).toBe(400);
+    expect((await move("Old", { [three.id]: "", "00000000-0000-4000-8000-00000000dead": "" })).status).toBe(409);
+    expect(await now()).toEqual(["Winter", "Winter"]);
+    // Sending the same form twice is no conflict.
+    expect((await move("Winter", { [one.id]: "Summer & sun", [two.id]: "" })).status).toBe(303);
+
+    for (const answer of [
+      await move("x".repeat(51), { [three.id]: "" }),
+      await adminPost(`/links/${three.id}/collection`, { collection: "x".repeat(51), was: "" }),
+    ]) {
+      expect([answer.status, (await answer.text()).includes(`value="${"x".repeat(51)}"`)]).toEqual([400, true]);
+    }
+    await move("", { [one.id]: "Winter", [two.id]: "Winter" });
+    expect(await now()).toEqual([]);
+    // Links from different collections would all move, so the page says that and suggests none.
+    await move("Autumn", { [one.id]: "" });
+    const mixed = await (await adminPost("/bulk", [["action", "collect"], ...chosen])).text();
+    expect(mixed).toContain("These links are in different collections.");
+    expect(mixed).toContain('name="collection" value=""');
+    await move("a\n\tb", { [one.id]: "Autumn" });
+    expect(await now()).toEqual(["a b"]);
+    await setState(three, "deleted");
+    expect((await move("Bin", { [three.id]: "" })).headers.get("location")).toContain("state=deleted");
+    await setState(await row(three.id), "active");
+    await move("", { [three.id]: "Bin" });
+    // Fifty characters, however many bytes they need.
+    await move("🎁".repeat(50), { [three.id]: "" });
+    expect(await names(`collection=${"🎁".repeat(50)}`)).toEqual(["three"]);
+  });
+
+  test("the names of all collections are found without reading every link", async () => {
+    for (const [index, name] of ["a", "b", "c"].entries()) {
+      await setCollection(env.DB, [{ id: (await create(name)).id, was: "" }], index < 2 ? "Many" : "One");
+    }
+    expect(await listCollections(env.DB)).toEqual(["Many", "One"]);
+    const plan = await env.DB.prepare(`EXPLAIN QUERY PLAN ${COLLECTIONS}`).all<{ detail: string }>();
+    expect(plan.results.map((step) => step.detail).filter((step) => step.includes("SCAN collections"))).toEqual([]);
   });
 
   describe("a link's clicks", () => {
@@ -736,11 +786,34 @@ describe("pages", () => {
       expect(await shown("from=2026-02-30&to=&range=7")).toBe(10000);
       // Without a limit, the program would have to draw millions of days.
       const longest = await statistics(link.id, "from=0001-01-01&to=9999-12-31");
-      expect([total(longest), longest.split('class="place"').length - 1]).toEqual([11111, 121]);
-      expect(await shown("from=9999-01-01&to=9999-12-31")).toBe(10000);
+      expect(total(longest)).toBe(11111);
+      expect(longest.split('class="place"').length).toBeLessThan(60);
+      expect(await shown("from=9999-01-01&to=9999-12-31")).toBe(0);
+      expect(await shown("from=9999-01-01")).toBe(0);
       const page = await statistics(link.id, "from=2026-11-02&to=2026-11-05");
       expect(page).toContain('name="from" value="2026-11-02"');
       expect(page).toContain('name="to" value="2026-11-05"');
+    });
+
+    test("have the same average, whichever way the same days are chosen", async () => {
+      const link = await create("arch");
+      await env.DB.prepare("DROP TRIGGER links_check_update").run();
+      await env.DB.prepare("UPDATE links SET created_at = '2026-12-21T10:00:00.000Z' WHERE id = ?1")
+        .bind(link.id)
+        .run();
+      await add(link.id, "2026-12-23", "youtube", "TW", "phone", 6);
+      await add(link.id, "2026-12-24", "", "TW", "phone", 6);
+      for (const query of ["range=all", "to=2026-12-24", "from=2026-12-21&to=2026-12-24", "from=0001-01-01"]) {
+        expect(await statistics(link.id, query), query).toContain("<strong>3</strong> a day on average");
+      }
+    });
+
+    test("of one day are only of that day, also after the time zone was moved", async () => {
+      const link = await create("arch");
+      await add(link.id, "2026-12-24", "", "TW", "phone", 10);
+      await add(link.id, "2026-12-25", "", "TW", "phone", 4);
+      expect(total(await statistics(link.id, "from=2026-12-24&to=2026-12-24"))).toBe(10);
+      expect(total(await statistics(link.id, "from=2026-12-24"))).toBe(14);
     });
 
     test("can be limited to a source, country or device, also to clicks without one", async () => {
@@ -766,6 +839,9 @@ describe("pages", () => {
       expect(links).toContain(`${start}range=7&source=&country=TW#clicks`);
       expect(links).toContain(`${start}range=7#clicks`);
       expect(page).toContain('type="hidden" name="country" value="TW"');
+      const weeks = await statistics(link.id, "range=90&unit=Week");
+      expect(weeks).toContain(`${start}range=7&amp;unit=Week#clicks`);
+      expect(weeks).toContain('type="hidden" name="unit" value="Week"');
     });
 
     test("can be added up by day, week or month", async () => {
@@ -792,6 +868,7 @@ describe("pages", () => {
     const text = async (range: string) => (await adminGet(`/links/${link.id}?range=${range}`)).text();
     expect(await text("all")).toContain("on the best day, 3 Mar 2024<");
     expect(await text("7")).toContain("on the best day, 24 Dec<");
+    expect(await text("7&from=2024-03-01&to=2024-03-31")).toContain("on the best day, 3 Mar 2024<");
   });
 
   test("a time zone with a typing mistake loses no other setting", async () => {
@@ -805,6 +882,14 @@ describe("pages", () => {
     expect(page).toMatch(/name="time_zone" value="Asia\/Taipe"/);
     expect(page).toMatch(/name="random_length" value="9"/);
     expect(page).toMatch(/<option value="paid" selected/);
+  });
+
+  test("a tab from before a setting existed cannot change it, also after a typing mistake", async () => {
+    const old = { statistics: "basic", random_length: "6", plan: "free" };
+    await adminPost("/settings", { ...old, time_zone: "UTC", search_engines: "show" });
+    const page = await (await adminPost("/settings", { ...old, time_zone: "UTCC", was_time_zone: "UTC" })).text();
+    expect(page).toContain('name="was_search_engines" value="show"');
+    expect(page).toMatch(/<option value="show" selected/);
   });
 
   test("a QR code downloads as its page showed it, also after another tab renamed the link", async () => {

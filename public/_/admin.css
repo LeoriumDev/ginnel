@@ -314,12 +314,11 @@ main {
   background: var(--brick-tint);
   color: var(--brick);
 }
-.remark .badge {
-  display: inline-block;
-  max-width: 100%;
+.named .badge {
+  max-width: 12rem;
+  min-width: 3rem;
   overflow: hidden;
   text-overflow: ellipsis;
-  vertical-align: top;
   white-space: nowrap;
 }
 .search select {
