@@ -291,6 +291,7 @@ test("pointing at log out does not log out, and long statistics are not loaded e
   isMobile,
 }) => {
   await create(page, unique(), "https://example.com/");
+  await page.goto(new URL("?country=TW", page.url()).href);
   const logOut = page.getByRole("link", { name: "Log out" });
   // Other pages load as soon as the mouse rests on their link. A phone has no mouse.
   if (javaScriptEnabled && !isMobile) {
@@ -302,6 +303,8 @@ test("pointing at log out does not log out, and long statistics are not loaded e
     // The rules only run once per page, so it is opened again now that they are watched.
     await page.reload();
     await page.getByRole("link", { name: "All time" }).hover();
+    await page.waitForTimeout(1000);
+    await page.getByRole("link", { name: "Country: Taiwan" }).hover();
     await page.waitForTimeout(1000);
     await logOut.hover();
     await page.waitForTimeout(1000);

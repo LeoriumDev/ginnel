@@ -265,7 +265,32 @@ const CHANGED_SINCE: Message = {
   text: "This change was saved, but the link was changed again since. The page shows the current values.",
 };
 
-const LinkQuery = z.object({ range: z.enum(Object.keys(RANGES) as [keyof typeof RANGES]).catch("28") });
+const day = z.iso.date().optional().catch(undefined);
+const onlyValue = z.string().max(100).optional().catch(undefined);
+const LinkQuery = z.object({
+  range: z.enum(Object.keys(RANGES) as [keyof typeof RANGES]).catch("28"),
+  from: day,
+  to: day,
+  unit: z.enum(["Day", "Week", "Month"]).optional().catch(undefined),
+  source: onlyValue,
+  country: onlyValue,
+  device: onlyValue,
+});
+
+/** The most days that are drawn, about ten years. */
+const LONGEST_RANGE = 3653;
+
+/** The days to show. Days typed in the wrong order are turned around, and the future is left out. */
+function chosenDays({ range, from, to }: z.infer<typeof LinkQuery>, today: string) {
+  if (from === undefined && to === undefined) {
+    return { from: range === "all" ? undefined : addDays(today, 1 - Number(range)) };
+  }
+  if (from === undefined) return { from, to: to! < today ? to : undefined };
+  const [first, last] = [from, to ?? today].map((one) => (one < today ? one : today)).toSorted() as [string, string];
+  const earliest = addDays(last, 1 - LONGEST_RANGE);
+  // Until today means until now, so nothing is cut off.
+  return { from: first < earliest ? earliest : first, to: last < today ? last : undefined };
+}
 
 async function linkPage(
   c: Context<Env>,
@@ -273,7 +298,7 @@ async function linkPage(
   options: { message?: Message; input?: EditInput; status?: 200 | 400 | 409 } = {},
 ) {
   const { db, config, now, newId } = c.env;
-  const { range } = LinkQuery.parse(c.req.query());
+  const view = LinkQuery.parse(c.req.query());
   const [history, sources, settings, collection, collections] = await Promise.all([
     getHistory(db, known.id),
     listSources(db),
@@ -284,10 +309,7 @@ async function linkPage(
   // The link can have changed since it was first read. The page must not mix two moments.
   const link = history.link ?? known;
   const today = dayIn(settings.timeZone, now());
-  const statistics = await readStatistics(db, link.id, {
-    from: range === "all" ? undefined : addDays(today, 1 - Number(range)),
-    today,
-  });
+  const statistics = await readStatistics(db, link.id, { ...chosenDays(view, today), today }, view);
   const code = makeCode(qrAddress(config, link));
   return c.html(
     <LinkPage
@@ -310,7 +332,8 @@ async function linkPage(
       collection={collection}
       collections={collections}
       settings={settings}
-      range={range}
+      view={view}
+      today={today}
       statistics={statistics}
       qr={{ svg: toSvg(code), smallestMillimeters: code.smallestMillimeters }}
     />,

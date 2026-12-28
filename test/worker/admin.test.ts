@@ -714,6 +714,73 @@ describe("pages", () => {
     expect(await env.DB.prepare("SELECT count(*) AS n FROM collections").first("n")).toBe(0);
   });
 
+  describe("a link's clicks", () => {
+    const add = (id: string, day: string, source: string, country: string, device: string, count: number) =>
+      env.DB.prepare("INSERT INTO clicks VALUES (?1, ?2, 'arch', 'link', 'person', ?3, ?4, ?5, ?6)")
+        .bind(id, day, source, country, device, count)
+        .run();
+    const total = (page: string) => Number(/<strong>([\d,]+)<\/strong> clicks?</.exec(page)?.[1]?.replace(",", ""));
+    const statistics = async (id: string, query: string) => (await adminGet(`/links/${id}?${query}`)).text();
+
+    test("can be shown between two days, both included", async () => {
+      const link = await create("arch");
+      for (const [index, day] of ["2026-11-01", "2026-11-02", "2026-11-05", "2026-11-06", "2026-12-24"].entries()) {
+        await add(link.id, day, "", "TW", "phone", 10 ** index);
+      }
+      const shown = async (query: string) => total(await statistics(link.id, query));
+      expect(await shown("from=2026-11-02&to=2026-11-05")).toBe(110);
+      expect(await shown("from=2026-11-05&to=2026-11-02")).toBe(110);
+      expect(await shown("from=2026-11-06")).toBe(11000);
+      expect(await shown("to=2026-11-01")).toBe(1);
+      // Days that do not exist are ignored, as the range is in an address that was typed by hand.
+      expect(await shown("from=2026-02-30&to=&range=7")).toBe(10000);
+      // Without a limit, the program would have to draw millions of days.
+      expect(await shown("from=0001-01-01&to=9999-12-31")).toBe(11111);
+      expect(await shown("from=9999-01-01&to=9999-12-31")).toBe(10000);
+      const page = await statistics(link.id, "from=2026-11-02&to=2026-11-05");
+      expect(page).toContain('name="from" value="2026-11-02"');
+      expect(page).toContain('name="to" value="2026-11-05"');
+    });
+
+    test("can be limited to a source, country or device, also to clicks without one", async () => {
+      const link = await create("arch");
+      await add(link.id, "2026-12-24", "youtube", "TW", "phone", 1);
+      await add(link.id, "2026-12-24", "", "TW", "computer", 10);
+      await add(link.id, "2026-12-23", "youtube", "", "computer", 100);
+      const shown = async (query: string) => total(await statistics(link.id, query));
+      expect(await shown("source=youtube")).toBe(101);
+      expect(await shown("source=")).toBe(10);
+      expect(await shown("country=TW")).toBe(11);
+      expect(await shown("country=")).toBe(100);
+      expect(await shown("device=computer&country=TW")).toBe(10);
+      expect(await shown("source=' OR 1=1 --")).toBe(0);
+      expect(await statistics(link.id, "source=nothing")).toContain("No clicks match");
+
+      // Every other choice stays when one is changed.
+      const page = await statistics(link.id, "range=7&country=TW");
+      const links = [...page.matchAll(/href="([^"]*#clicks)"/g)].map((match) => match[1]!.replaceAll("&amp;", "&"));
+      const start = `/links/${link.id}?`;
+      expect(links).toContain(`${start}range=90&country=TW#clicks`);
+      expect(links).toContain(`${start}range=7&source=youtube&country=TW#clicks`);
+      expect(links).toContain(`${start}range=7&source=&country=TW#clicks`);
+      expect(links).toContain(`${start}range=7#clicks`);
+      expect(page).toContain('type="hidden" name="country" value="TW"');
+    });
+
+    test("can be added up by day, week or month", async () => {
+      const link = await create("arch");
+      await add(link.id, "2026-12-24", "", "TW", "phone", 1);
+      const unit = async (query: string) =>
+        /aria-label="Clicks per (\w+)\./.exec(await statistics(link.id, query))?.[1];
+      expect(await unit("range=90")).toBe("week");
+      expect(await unit("range=90&unit=Day")).toBe("day");
+      expect(await unit("range=90&unit=Month")).toBe("month");
+      expect(await unit("range=90&unit=Year")).toBe("week");
+      // A thousand bars would be too thin to see.
+      expect(await unit("from=2024-01-01&unit=Day")).toBe("month");
+    });
+  });
+
   test("the best day has a year if it was not this year", async () => {
     const link = await create("arch");
     const add = "INSERT INTO clicks VALUES (?1, ?2, 'arch', 'link', 'person', '', 'TW', 'phone', ?3)";

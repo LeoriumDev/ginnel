@@ -1,15 +1,46 @@
 import type { Child, FC } from "hono/jsx";
 import { countDaysBetween, dayIn } from "../clicks/day.ts";
-import type { Share, Statistics } from "../clicks/store.ts";
+import type { Filter, Share, Statistics } from "../clicks/store.ts";
 import { UNKNOWN_SOURCE } from "../clicks/visitor.ts";
 import type { Change, Link } from "../links/store.ts";
 import type { Settings } from "../settings.ts";
-import { flag, formatCountry, formatDate, formatMoment, formatNumber, scaleTop, toBars } from "./format.ts";
+import {
+  type Unit,
+  flag,
+  formatCountry,
+  formatDate,
+  formatMoment,
+  formatNumber,
+  possibleUnits,
+  scaleTop,
+  toBars,
+} from "./format.ts";
 import { CopyButton, type Message, Page } from "./layout.tsx";
 import { CollectionField, STATE_LABEL } from "./links-page.tsx";
 
 export const RANGES = { "7": "7 days", "28": "28 days", "90": "90 days", all: "All time" } as const;
-export type Range = keyof typeof RANGES;
+type Range = keyof typeof RANGES;
+
+/** Which clicks the page shows, and how. All of it is in the address. Two days count more than the range. */
+export interface View extends Filter {
+  range: Range;
+  from?: string | undefined;
+  to?: string | undefined;
+  unit?: Unit | undefined;
+}
+
+const isCustom = (view: View): boolean => view.from !== undefined || view.to !== undefined;
+
+/** The address of the same view with some of it changed. */
+function viewAddress(link: Link, view: View, change: Partial<View>): string {
+  const next = { ...view, ...change };
+  const query = new URLSearchParams();
+  if (!isCustom(next)) query.set("range", next.range);
+  for (const key of ["from", "to", "unit", "source", "country", "device"] as const) {
+    if (next[key] !== undefined) query.set(key, next[key]);
+  }
+  return `/links/${link.id}?${query.toString()}#clicks`;
+}
 
 export interface EditInput {
   name: string;
@@ -34,7 +65,8 @@ export const LinkPage: FC<{
   /** The names of all collections. */
   collections: string[];
   settings: Settings;
-  range: Range;
+  view: View;
+  today: string;
   statistics: Statistics;
   qr: { svg: string; smallestMillimeters: number };
 }> = (props) => {
@@ -76,7 +108,7 @@ export const LinkPage: FC<{
 
       <div class="columns">
         <section class="clicks" aria-labelledby="clicks">
-          <Numbers statistics={props.statistics} range={props.range} settings={settings} link={link}>
+          <Numbers statistics={props.statistics} view={props.view} settings={settings} link={link}>
             <div class="heading">
               <h2 id="clicks">Clicks</h2>
               <nav class="segments" aria-label="Range">
@@ -84,14 +116,15 @@ export const LinkPage: FC<{
                   .toSorted((a, b) => (Number(a) || 1e9) - (Number(b) || 1e9))
                   .map((range) => (
                     <a
-                      href={`/links/${link.id}?range=${range}#clicks`}
-                      aria-current={range === props.range ? "true" : undefined}
+                      href={viewAddress(link, props.view, { range, from: undefined, to: undefined })}
+                      aria-current={range === props.view.range && !isCustom(props.view) ? "true" : undefined}
                     >
                       {RANGES[range]}
                     </a>
                   ))}
               </nav>
             </div>
+            <OtherDays link={link} view={props.view} today={props.today} />
           </Numbers>
         </section>
         <div class="aside">
@@ -264,6 +297,28 @@ const StateButton: FC<{ link: Link; changeId: string; to: string; label: string 
   </form>
 );
 
+const OtherDays: FC<{ link: Link; view: View; today: string }> = ({ link, view, today }) => (
+  <details open={isCustom(view)}>
+    <summary>Other days</summary>
+    <form method="get" action={`/links/${link.id}#clicks`} class="row days">
+      {(["unit", "source", "country", "device"] as const).map(
+        (key) => view[key] !== undefined && <input type="hidden" name={key} value={view[key]} />,
+      )}
+      <label>
+        From
+        <input type="date" name="from" value={view.from} max={today} />
+      </label>
+      <label>
+        To
+        <input type="date" name="to" value={view.to} max={today} />
+      </label>
+      <button type="submit" class="secondary">
+        Show
+      </button>
+    </form>
+  </details>
+);
+
 const KIND_LABEL: Record<string, string> = {
   preview: "Link previews",
   bot: "Bots",
@@ -272,10 +327,21 @@ const KIND_LABEL: Record<string, string> = {
 const VIA_LABEL: Record<string, string> = { link: "Short link", qr: "QR address" };
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
-const Numbers: FC<{ statistics: Statistics; range: Range; settings: Settings; link: Link; children?: Child }> = (
+const sourceLabel = (value: string): string =>
+  value === "" ? "No tag" : value === UNKNOWN_SOURCE ? "Unknown tag" : value;
+
+const FILTERS = [
+  { key: "source", title: "Source", label: sourceLabel },
+  { key: "country", title: "Country", label: formatCountry },
+  { key: "device", title: "Device", label: capital },
+] as const;
+
+const Numbers: FC<{ statistics: Statistics; view: View; settings: Settings; link: Link; children?: Child }> = (
   props,
 ) => {
-  const { statistics, settings, link } = props;
+  const { statistics, view, settings, link } = props;
+  const filters = FILTERS.filter(({ key }) => view[key] !== undefined);
+  const chosen = filters.length > 0 || isCustom(view);
   const machines = statistics.others.reduce((sum, row) => sum + row.clicks, 0);
   return (
     <>
@@ -284,15 +350,29 @@ const Numbers: FC<{ statistics: Statistics; range: Range; settings: Settings; li
         {settings.statistics === "off" && (
           <p class="hint">Counting is turned off in the settings. These are older numbers.</p>
         )}
+        {filters.length > 0 && (
+          <p class="row">
+            Only
+            {filters.map(({ key, title, label }) => (
+              <a class="badge" href={viewAddress(link, view, { [key]: undefined })} title="Show the others again">
+                {title}: {label(view[key] ?? "")} ×
+              </a>
+            ))}
+          </p>
+        )}
         <Metrics
           statistics={statistics}
-          range={props.range}
+          sinceFirst={!isCustom(view) && view.range === "all"}
           created={dayIn(settings.timeZone, new Date(link.created_at))}
         />
         {statistics.clicks === 0 ? (
-          <p class="hint">Once people open the link, their days, countries and devices appear here.</p>
+          <p class="hint">
+            {chosen
+              ? "No clicks match this choice."
+              : "Once people open the link, their days, countries and devices appear here."}
+          </p>
         ) : (
-          <Chart statistics={statistics} />
+          <Chart statistics={statistics} link={link} view={view} />
         )}
       </div>
       {statistics.clicks > 0 && (
@@ -301,7 +381,8 @@ const Numbers: FC<{ statistics: Statistics; range: Range; settings: Settings; li
             title="Source"
             rows={statistics.sources}
             total={statistics.clicks}
-            label={(value) => (value === "" ? "No tag" : value === UNKNOWN_SOURCE ? "Unknown tag" : value)}
+            label={sourceLabel}
+            only={(source) => viewAddress(link, view, { source })}
           />
           <Shares
             title="Country"
@@ -309,8 +390,15 @@ const Numbers: FC<{ statistics: Statistics; range: Range; settings: Settings; li
             total={statistics.clicks}
             label={formatCountry}
             mark={flag}
+            only={(country) => viewAddress(link, view, { country })}
           />
-          <Shares title="Device" rows={statistics.devices} total={statistics.clicks} label={capital} />
+          <Shares
+            title="Device"
+            rows={statistics.devices}
+            total={statistics.clicks}
+            label={capital}
+            only={(device) => viewAddress(link, view, { device })}
+          />
           <Shares
             title="Opened through"
             rows={statistics.vias}
@@ -359,12 +447,16 @@ const Numbers: FC<{ statistics: Statistics; range: Range; settings: Settings; li
 };
 
 /** The total, and beside it what stands out in the range. */
-const Metrics: FC<{ statistics: Statistics; range: Range; created: string }> = ({ statistics, range, created }) => {
+const Metrics: FC<{ statistics: Statistics; sinceFirst: boolean; created: string }> = ({
+  statistics,
+  sinceFirst,
+  created,
+}) => {
   const { clicks, days, from, to } = statistics;
   const best = days.reduce((most, day) => (day.clicks > most.clicks ? day : most), { value: "", clicks: 0 });
   const qr = statistics.vias.find((row) => row.value === "qr")?.clicks ?? 0;
   // Days before the link existed would make the average too low. "All time" starts with the first click, not with the link.
-  const start = range === "all" || created > from ? created : from;
+  const start = sinceFirst || created > from ? created : from;
   // After the time zone was moved, the first click can belong to a day before the link's.
   const first = days.find((day) => day.clicks > 0)?.value ?? start;
   const average = clicks / countDaysBetween(first < start ? first : start, to);
@@ -392,8 +484,9 @@ const Metrics: FC<{ statistics: Statistics; range: Range; created: string }> = (
 
 const PLOT = 200;
 
-const Chart: FC<{ statistics: Statistics }> = ({ statistics }) => {
-  const { unit, bars } = toBars(statistics.days);
+const Chart: FC<{ statistics: Statistics; link: Link; view: View }> = ({ statistics, link, view }) => {
+  const { unit, bars } = toBars(statistics.days, view.unit);
+  const units = possibleUnits(statistics.days.length);
   const highest = Math.max(...bars.map((bar) => bar.clicks), 1);
   const top = scaleTop(highest);
   const slot = 100 / bars.length;
@@ -413,6 +506,15 @@ const Chart: FC<{ statistics: Statistics }> = ({ statistics }) => {
   const apart = Math.ceil(bars.length / 4);
   return (
     <figure>
+      {units.length > 1 && (
+        <nav class="segments" aria-label="Add up by">
+          {units.map((one) => (
+            <a href={viewAddress(link, view, { unit: one })} aria-current={one === unit ? "true" : undefined}>
+              {one}s
+            </a>
+          ))}
+        </nav>
+      )}
       <div class="plot">
         <div class="scale" aria-hidden="true">
           <span>{formatNumber(top)}</span>
@@ -481,7 +583,9 @@ const Shares: FC<{
   label: (value: string) => string;
   /** A small picture in front of the label. */
   mark?: (value: string) => string;
-}> = ({ title, rows, total, label, mark }) => {
+  /** The address that shows only the clicks with this value. */
+  only?: (value: string) => string;
+}> = ({ title, rows, total, label, mark, only }) => {
   const most = Math.max(...rows.map((row) => row.clicks), 1);
   const line = (row: Share) => (
     <tr>
@@ -491,7 +595,7 @@ const Shares: FC<{
         </svg>
         <span>
           {mark && <i aria-hidden="true">{mark(row.value)}</i>}
-          {label(row.value)}
+          {only ? <a href={only(row.value)}>{label(row.value)}</a> : label(row.value)}
         </span>
       </td>
       <td class="number">

@@ -57,9 +57,21 @@ export interface Bar {
   clicks: number;
 }
 
-/** Joins days into weeks or months when a range is too long for one bar per day. */
-export function toBars(days: readonly Share[]): { unit: "Day" | "Week" | "Month"; bars: Bar[] } {
-  const unit = days.length <= 45 ? "Day" : days.length <= 200 ? "Week" : "Month";
+export type Unit = "Day" | "Week" | "Month";
+
+/** What a bar can stand for in a range of so many days: more than one bar, but not so many that they are too thin. */
+export function possibleUnits(days: number): Unit[] {
+  const units: Unit[] = [];
+  if (days <= 100) units.push("Day");
+  if (days > 7 && days <= 700) units.push("Week");
+  if (days > 31) units.push("Month");
+  return units;
+}
+
+/** Joins days into weeks or months, if that is wanted or the range is too long for one bar per day. */
+export function toBars(days: readonly Share[], wanted?: Unit): { unit: Unit; bars: Bar[] } {
+  const usual = days.length <= 45 ? "Day" : days.length <= 200 ? "Week" : "Month";
+  const unit = wanted && possibleUnits(days.length).includes(wanted) ? wanted : usual;
   const bars = new Map<string, Bar>();
   days.forEach((day, index) => {
     // Weeks are counted back from the last day, so the newest bar is always a full week.

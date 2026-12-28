@@ -65,19 +65,30 @@ export interface Statistics {
   others: Share[];
 }
 
+/** Shows only clicks with these values. An empty text stands for clicks without one, such as an unknown country. */
+export interface Filter {
+  source?: string | undefined;
+  country?: string | undefined;
+  device?: string | undefined;
+}
+
 const PARTS = ["source", "device", "via", "name", "kind"] as const;
 
 const mostFirst = (shares: Share[]): Share[] =>
   shares.toSorted((a, b) => b.clicks - a.clicks || (a.value < b.value ? -1 : 1));
 
-/** Statistics of one link since a day, or since its first click. The range ends today. */
+/** Statistics of one link. Without "from" they start with its first click, and without "to" they end today. */
 export async function readStatistics(
   db: D1Database,
   linkId: string,
-  range: { from: string | undefined; today: string },
+  range: { from: string | undefined; to?: string | undefined; today: string },
+  only: Filter = {},
 ): Promise<Statistics> {
-  const where = "FROM clicks WHERE link_id = ?1 AND day >= ?2";
-  const bind = (sql: string) => db.prepare(sql).bind(linkId, range.from ?? "0000-00-00");
+  const where = `FROM clicks WHERE link_id = ?1 AND day BETWEEN ?2 AND ?3 AND (?4 IS NULL OR source = ?4)
+    AND (?5 IS NULL OR country = ?5) AND (?6 IS NULL OR device = ?6)`;
+  const filter = [only.source ?? null, only.country ?? null, only.device ?? null];
+  const bind = (sql: string) =>
+    db.prepare(sql).bind(linkId, range.from ?? "0000-00-00", range.to ?? "9999-99-99", ...filter);
   // Every row read counts towards a daily limit, so one question answers all parts with few values.
   // Days and countries have many. Mixed with the others, the answer would grow to thousands of rows.
   const [perDayResult, perCountryResult, partsResult] = await db.batch([
@@ -98,9 +109,9 @@ export async function readStatistics(
 
   const perDay = new Map(days.map((row) => [row.value, row.clicks]));
   const known = [...perDay.keys()].toSorted();
-  const from = range.from ?? known[0] ?? range.today;
   // After the time zone was moved, the newest clicks can belong to a day that has not started there yet.
-  const to = [range.today, known.at(-1) ?? ""].toSorted()[1] ?? range.today;
+  const to = range.to ?? [range.today, known.at(-1) ?? ""].toSorted()[1] ?? range.today;
+  const from = range.from ?? known[0] ?? to;
   const filled: Share[] = [];
   for (let day = from; day <= to; day = addDays(day, 1)) filled.push({ value: day, clicks: perDay.get(day) ?? 0 });
   return {

@@ -43,4 +43,7 @@ test("long ranges are joined into weeks that end today, then into calendar month
     { label: "Nov 2026", clicks: 30 },
     { label: "Dec 2026", clicks: 24 },
   ]);
+  expect(toBars(until("2026-12-24", 90), "Day").bars).toHaveLength(90);
+  expect(toBars(until("2026-12-24", 24), "Week").bars).toHaveLength(4);
+  expect(toBars(until("2026-12-24", 3650), "Day").unit).toBe("Month");
 });
