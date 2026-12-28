@@ -4,6 +4,11 @@ The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). [COMP
 
 ## 0.2.0, not released yet
 
+### Changed
+
+- Opening the list of links reads far fewer database rows: with 2,000 links about 2,050 instead of 5,800. In return, creating a link writes 8 rows instead of 5
+- **Updating** writes about three rows per link, once. Only if you have more than 30,000 links on the free plan: that uses up the daily limit of 100,000, and all links stop until midnight UTC. Change to the paid plan before the update
+
 ### Fixed
 
 - Opening the page of a busy link could use up the free plan's daily database limit, which stops every link until midnight UTC. Chrome loaded all of its statistics in advance

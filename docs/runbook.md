@@ -79,4 +79,4 @@ Cloudflare keeps a [history of the database](https://developers.cloudflare.com/d
 
 A backup you never restored is only a hope. Try the restore once: do steps 1 and 2 of [the restore](#the-database-is-lost-or-damaged), **but not step 3**, which would switch your links to the practice database. Then put the old `database_name` and `database_id` back into `wrangler.jsonc`, and only then delete the new database.
 
-Restoring uses the same daily limit as your links. It writes about five rows for each change and one for each click counter, and says how many before it starts. Above 50,000 it stops, unless you add `--paid`.
+Restoring uses the same daily limit as your links. It writes about eight rows for each change and one for each click counter, and says how many before it starts. Above 50,000 it stops, unless you add `--paid`.

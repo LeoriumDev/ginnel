@@ -111,9 +111,9 @@ function quote(value: string | number | null): string {
     : `'${value.replaceAll("'", "''")}'`;
 }
 
-/** About how many rows a restore writes. Each change also updates the link, its name and an index. */
+/** About how many rows a restore writes. Each change also updates the link, its name and their indexes. */
 export function rowsWritten(backup: Backup): number {
-  return backup.changes.length * 5 + backup.clicks.length + backup.sources.length;
+  return backup.changes.length * 8 + backup.clicks.length + backup.sources.length;
 }
 
 export interface Difference {

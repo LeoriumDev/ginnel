@@ -641,19 +641,24 @@ describe("the list", () => {
     expect(page.fields("Search")).toContainEqual(["text", `${address}b`]);
   });
 
-  test("the counts on the tabs read every link only once", async () => {
-    await many(Array.from({ length: 100 }, (_, index) => `n${index}`));
-    let rows = 0;
+  test("the list reads only the links it shows, and a search looks at each link once", async () => {
+    await many(Array.from({ length: 200 }, (_, index) => `n${index}`));
+    let read: number[] = [];
     const db = {
       prepare: (sql: string) => env.DB.prepare(sql),
       batch: async (statements: D1PreparedStatement[]) => {
         const results = await env.DB.batch(statements);
-        rows = results.at(-1)!.meta.rows_read;
+        read = results.map((result) => result.meta.rows_read);
         return results;
       },
     } as unknown as D1Database;
-    expect((await Page.open("/", { db })).current("Show links that are")).toBe("Active 100");
-    expect(rows).toBe(100);
+    for (const sort of ["newest", "changed", "name"]) {
+      expect((await Page.open(`/?sort=${sort}`, { db })).current("Show links that are")).toBe("Active 200");
+      expect(read, sort).toEqual([50, 200]);
+    }
+    // A search has to look at every link, and at its names. A link costs three rows, with or without the indexes.
+    await Page.open("/?text=nothing-like-this", { db });
+    expect(Math.max(...read)).toBeLessThanOrEqual(600);
   });
 
   test("a page after the last one shows the last one", async () => {

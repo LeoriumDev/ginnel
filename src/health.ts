@@ -2,7 +2,7 @@ import { ALL_COMPLETE } from "./complete.ts";
 import { within } from "./waiting.ts";
 
 /** The database version this code needs. The same as the number of files in migrations/. */
-export const SCHEMA = 1;
+export const SCHEMA = 2;
 
 /** Says whether links can be answered, for a monitoring service. Never says why, because it is public. */
 export async function health(db: D1Database, patience: number): Promise<Response> {

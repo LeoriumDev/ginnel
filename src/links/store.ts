@@ -135,7 +135,7 @@ export interface Search {
 
 export const PAGE_SIZE = 50;
 
-/** One page of links. Reads every link, which is quick for thousands of them. */
+/** One page of links. The counts and a search read every link, which is quick for thousands of them. */
 export async function searchLinks(
   db: D1Database,
   search: Search,
