@@ -217,6 +217,39 @@ test("several links at once", async ({ page, javaScriptEnabled }) => {
   expect(await target(page, `${group}-a`)).toEqual([404, undefined]);
 });
 
+test("collections, and clicks of some days and one country", async ({ page, javaScriptEnabled }) => {
+  const [one, two] = [unique(), unique()];
+  const collection = `${unique()} with the longest name that is allowed, 50`.slice(0, 50);
+  await create(page, one, "https://example.com/");
+  const statistics = page.url();
+  await create(page, two, "https://example.com/");
+  await page.getByLabel("Collection").fill(collection);
+  await page.getByRole("button", { name: "Save collection" }).click();
+  await expect(page.getByRole("status")).toContainText("Collection saved.");
+
+  await page.goto("/");
+  await page.getByLabel(`Select ${one}`).check();
+  await page.getByLabel("Selected links").selectOption("Put into a collection");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await check(page, javaScriptEnabled);
+  await page.getByLabel("Collection").fill(collection);
+  await page.getByRole("button", { name: "Save collection" }).click();
+  await expect(page.getByLabel("Collection")).toHaveValue(collection);
+  await expect(page.getByLabel(/^Select t/)).toHaveCount(2);
+  await check(page, javaScriptEnabled);
+
+  await page.goto(new URL("?country=TW", statistics).href);
+  await page.getByText("Other days").click();
+  await page.getByLabel("From").fill("2026-01-01");
+  await page.getByLabel("To", { exact: true }).fill("2026-01-31");
+  await page.getByRole("button", { name: "Show", exact: true }).click();
+  await expect(page).toHaveURL(/country=TW&from=2026-01-01&to=2026-01-31/);
+  await expect(page.getByText("No clicks match this choice.")).toBeVisible();
+  await check(page, javaScriptEnabled);
+  await page.getByRole("link", { name: "Country: Taiwan" }).click();
+  await expect(page).toHaveURL(/\?from=2026-01-01&to=2026-01-31#clicks$/);
+});
+
 test("copying an address", async ({ page, context, javaScriptEnabled }) => {
   test.skip(!javaScriptEnabled, "The button only appears with JavaScript.");
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
