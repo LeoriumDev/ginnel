@@ -16,8 +16,9 @@ export function spellings(text: string, linkHost: string): Spellings {
   const typed = text.toWellFormed().toLowerCase();
   const path = text.toWellFormed().replace(/[^!-~]+/g, encodeURIComponent);
   const complete = /^https?:\/\//i.test(text);
-  // Plain ASCII that is only part of an address is searched for as it is typed. "example.com?a=1" is saved with a "/".
-  const changes = complete || path !== text || /^[^/?#]+[?#]/.test(text);
+  // Plain ASCII that is only part of an address is searched for as it is typed. But "example.com?a=1" is saved with a "/",
+  // and "example.com:443" without its port.
+  const changes = complete || path !== text || /^[^/?#]*\.[^/?#]*(?:[?#]|:\d+(?:\/|$))/.test(text);
   const url = changes ? URL.parse(complete ? text : `https://${text}`) : null;
   // Some signs become a full stop in a hostname, which every address has.
   const known = url !== null && /[a-z0-9]/.test(url.hostname);

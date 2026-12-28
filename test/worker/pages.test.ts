@@ -595,6 +595,9 @@ describe("the list", () => {
     await create("other", "https://example.com/");
     await create("inside", "https://sub.example.net/");
     await create("exact", "https://example.net/");
+    await create("anchor", "https://example.com#top");
+    await create("post", "https://example.org/post?id=42");
+    await create("folder", "https://example.org/post/?id=42");
     for (const [text, name] of [
       ["https://example.net/", "exact"],
       ["https://example.net", "exact"],
@@ -609,6 +612,10 @@ describe("the list", () => {
       ["HTTPS://Example.com?ref", "quote"],
       ["example.com?ref=it's|here", "quote"],
       ["example.com?ref", "quote"],
+      ["example.com#top", "anchor"],
+      ["example.org:443/post?id=42", "post"],
+      // The end of a path is no hostname.
+      ["post?id=42", "post"],
     ] as const) {
       const page = await (await Page.open("/")).press("Search", { text });
       expect(
