@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { parseCsv, toCsv } from "../../src/backup/csv.ts";
 import type { Backup } from "../../src/backup/format.ts";
-import { checkLinks, clicksToCsv, linksToCsv } from "../../src/backup/links-file.ts";
+import { checkLinks, clicksToCsv, decode, linksToCsv } from "../../src/backup/links-file.ts";
 
 const HOSTS = ["go.example.com", "admin.example.com"];
 const check = (text: string, chosen = {}, changes: Backup["changes"] = []) =>
@@ -43,6 +43,11 @@ describe("checking a file of links", () => {
   test.each([
     ["Shlink", "Short Code,Long URL,Title\nabc,https://example.com/,Hello"],
     ["Bitly", "link,long_url,title\nhttps://bit.ly/abc,https://example.com/,Hello"],
+    [
+      "Rebrandly",
+      '{"links":[{"title":"Hello","slashtag":"abc","shortUrl":"rebrand.ly/x","destination":"https://example.com/"}]}',
+    ],
+    ["short addresses without https", "Link;Long URL;Title\nbit.ly/abc;https://example.com/;Hello"],
     ["Short.io", "Path;Original URL;Title\nabc;https://example.com/;Hello"],
     ["Dub", "key,url,comments\nabc,https://example.com/,Hello"],
     ["Kutt", '[{"address":"abc","target":"https://example.com/","description":"Hello"}]'],
@@ -89,7 +94,7 @@ describe("checking a file of links", () => {
   });
 
   const change = (link: string, version: number, name: string, url: string) =>
-    ({ link_id: link, version, name, url }) as Backup["changes"][number];
+    ({ link_id: link, version, name, url, note: "", state: "active", pass: "utm" }) as Backup["changes"][number];
 
   test("skips links that are there already, and never takes over a name", () => {
     const existing = [
@@ -102,10 +107,37 @@ describe("checking a file of links", () => {
     const { good, known, problems } = check(text, {}, existing);
     expect([good.map((link) => link.name), known]).toEqual([["free"], ["new"]]);
     expect(problems.map(({ line }) => line)).toEqual([3, 4]);
+
+    const other = (values: object) =>
+      check(
+        text,
+        {},
+        existing.map((one) => Object.assign({}, one, values)),
+      ).problems;
+    expect(other({ state: "deleted" })[0]).toEqual({
+      line: 2,
+      text: "new: it is here already with another state, and stays as it is",
+    });
+    // The file says nothing about notes, so that is no difference.
+    expect(other({ note: "mine" })).toHaveLength(2);
+  });
+
+  test("notices cells and letters that would be lost", () => {
+    expect(check("slug,url\nabc,https://example.com/a,b,c\ndef,https://example.com/,,").problems).toEqual([
+      {
+        line: 2,
+        text: "abc: the line has more cells than the first one. A comma needs quotation marks around its cell",
+      },
+    ]);
+    const big5 = new Uint8Array([0x61, 0x2c, 0xa4, 0xa4]);
+    expect(() => decode(big5)).toThrow("CSV UTF-8");
+    expect(decode(new TextEncoder().encode("a,中"))).toBe("a,中");
+    expect(check('[{"slug":"a","url":"https://example.com/","state":true}]').problems).toHaveLength(1);
   });
 
   test("refuses other files", () => {
     expect(() => check('{"a":1}')).toThrow("no list of links");
+    expect(() => check('{"format":"ginnel-backup","changes":[]}')).toThrow("npm run restore");
     expect(() => check("[1]")).toThrow("no list of links");
     expect(() => check("")).toThrow("No column for the name");
   });
@@ -152,7 +184,6 @@ test("an export can be imported again, and a blocked link stays blocked", () => 
   };
   const wanted = [{ name: "new", url: "https://example.com/", note: 'a "b",\n c ', state: "blocked", pass: "all" }];
   expect(check(linksToCsv(backup)).good).toEqual(wanted);
-  expect(check(JSON.stringify(backup)).good).toEqual(wanted);
   expect(cells(linksToCsv(backup))[1]?.slice(5)).toEqual(["7", "2026-12-01T00:00:00.000Z", "2026-12-02T00:00:00.000Z"]);
   expect(cells(clicksToCsv(backup))[1]).toEqual(["2026-12-03", "new", "old", "qr", "person", "", "TW", "phone", "3"]);
 });

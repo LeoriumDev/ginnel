@@ -54,7 +54,7 @@ npx wrangler d1 create ginnel-2
 ```
 
 1. Put the new `database_name` and `database_id` into `wrangler.jsonc`.
-2. Run `npm run setup`, then `npm run restore -- backups/<your newest file>.json`. It refuses a database that already has links. Afterwards it reads everything back and compares it with the file.
+2. Run `npm run setup`. If it asks whether to open the addresses, answer no. Then run `npm run restore -- backups/<your newest file>.json`. It refuses a database that already has links. Afterwards it reads everything back and compares it with the file.
 3. Run `npm run deploy`.
 
 Links created after that backup are missing. If you know them, create them again.

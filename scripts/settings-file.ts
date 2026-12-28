@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 interface Settings {
   name: string;
   vars: Record<string, string>;
-  routes: { pattern: string }[];
+  routes: (string | { pattern: string })[];
   workers_dev?: boolean;
   preview_urls?: boolean;
   d1_databases: { database_name: string; database_id: string }[];

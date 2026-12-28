@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { parseArgs } from "node:util";
 import { newLinksToSql, rowsWritten } from "../src/backup/format.ts";
-import { checkLinks } from "../src/backup/links-file.ts";
+import { checkLinks, decode } from "../src/backup/links-file.ts";
 import { checkRows, countMismatches, countSaved, main, readBackup, runSql } from "./database.ts";
 import { readSettings } from "./settings-file.ts";
 import { tools } from "./tools.ts";
@@ -33,9 +33,9 @@ await main(async () => {
   const { vars } = await readSettings(config);
   const before = await readBackup(target);
   const { used, unused, good, known, problems } = checkLinks(
-    await readFile(file, "utf8"),
+    decode(await readFile(file)),
     columns,
-    [vars?.["LINK_HOST"] ?? "", vars?.["ADMIN_HOST"] ?? ""],
+    [vars?.["LINK_HOST"], vars?.["ADMIN_HOST"]].map((host) => host?.trim().toLowerCase() ?? ""),
     before,
   );
 
@@ -46,7 +46,7 @@ await main(async () => {
   if (known.length > 0) console.log(`${known.length} links are here already.`);
   for (const link of good.slice(0, 5)) console.log(`  /${link.name} → ${link.url}`);
   if (good.length > 5) console.log(`  … and ${good.length - 5} more`);
-  if (problems.length > 0) console.log(`${problems.length} links cannot be added, for the reasons above.`);
+  if (problems.length > 0) console.log(`${problems.length} lines are left out, for the reasons above.`);
   if (good.length === 0) return console.log("There is nothing to add.");
 
   const [now, by] = [new Date().toISOString(), `import of ${basename(file)}`];
@@ -60,6 +60,7 @@ await main(async () => {
     changed_at: now,
   }));
   checkRows(rowsWritten({ ...before, changes, clicks: [], sources: [] }), target, paid);
+  if (!local) console.log("Cloudflare can stop answering your links for a moment while it saves them.");
   if (!yes && !/^y(?:es)?$/i.test(await tools.ask(`Add ${good.length} links? (yes/no)`))) {
     return console.log("Nothing was changed.");
   }

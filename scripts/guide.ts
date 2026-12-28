@@ -1,4 +1,4 @@
-import { copyFile, readFile, readdir, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { type Config, readConfig } from "../src/config.ts";
 import { readSettings } from "./settings-file.ts";
@@ -6,6 +6,8 @@ import { type Tools, deployedVersion } from "./tools.ts";
 
 const FILE = "wrangler.jsonc";
 const EXAMPLE = "wrangler.example.jsonc";
+/** Exists from the first deployment until the owner has seen the list of links. */
+const UNFINISHED = ".wrangler/setup-unfinished";
 
 /** The values of the example file that everyone has to replace. */
 const EMPTY = {
@@ -41,40 +43,57 @@ export async function setup(tools: Tools, options: { check: boolean; deploy: boo
   if (!options.check) await fillIn(tools);
   const live = await deployedVersion(tools);
   let config = await checkSettings(tools, live !== undefined);
-
-  if (!options.check) {
-    if (options.deploy && !options.paid) await checkSize(tools);
-    await run("wrangler", ["d1", "migrations", "apply", "DB", "--remote"], "show");
-    if (live !== undefined && !options.deploy) {
-      return say("The tables are up to date. To use a changed program or changed settings, run: npm run deploy");
-    }
-    // Without a terminal, Wrangler takes an address away from another website without asking.
-    if (!tools.terminal) throw new Error("Nothing was deployed, because this needs a terminal.");
-    if (live === undefined) {
-      const answer = await ask(`Open Ginnel on ${config.LINK_HOST} and ${config.ADMIN_HOST} now? (yes/no)`);
-      if (!isYes(answer)) return say("Nothing was opened. Run npm run setup again when you are ready.");
-    }
-    await run("wrangler", ["deploy"], "show");
+  if (options.check) {
+    report(await lookFromOutside(tools, config), tools, config);
+    return;
   }
 
-  say("Looking at both addresses from outside. A new one can take some minutes.");
-  let look = await lookUntilRight(tools, config, options.check ? 1 : 30);
-  if (look.aud !== undefined && !options.check) {
+  if (live !== undefined && !options.paid) await checkSize(tools, options.deploy ? "update" : "setup");
+  await run("wrangler", ["d1", "migrations", "apply", "DB", "--remote"], "show");
+  if (Number((await readSize(tools))?.schema) !== (await countMigrations())) {
+    throw new Error("The tables were not changed, so nothing was deployed. Run this again and answer yes.");
+  }
+
+  const first = live === undefined || existsSync(UNFINISHED);
+  if (!first && !options.deploy) {
+    return say("The tables are up to date. To use a changed program or changed settings, run: npm run deploy");
+  }
+  // A first setup that stopped after the deployment only has to look again.
+  let look = first && live !== undefined ? await lookFromOutside(tools, config) : undefined;
+  if (look === undefined || (look.problems.length > 0 && look.aud === undefined)) {
+    // Without a terminal, Wrangler takes an address away from another website without asking.
+    if (!tools.terminal) throw new Error("Nothing was deployed, because this needs a terminal.");
+    if (first) {
+      const answer = await ask(`Open Ginnel on ${config.LINK_HOST} and ${config.ADMIN_HOST} now? (yes/no)`);
+      if (!isYes(answer)) return say("Nothing was opened. Run npm run setup again when you are ready.");
+      await mkdir(".wrangler", { recursive: true });
+      await writeFile(UNFINISHED, "");
+    }
+    await run("wrangler", ["deploy"], "show");
+    say("Looking at both addresses from outside. A new one can take some minutes.");
+    look = await lookUntilRight(tools, config);
+  }
+  if (look.aud !== undefined) {
     say("ACCESS_AUD belonged to another application. It is corrected now and deployed again.");
     await replaceValue(config.ACCESS_AUD, look.aud);
     config = await checkSettings(tools, true);
     await run("wrangler", ["deploy"], "show");
-    look = await lookUntilRight(tools, config, 30);
+    look = await lookUntilRight(tools, config);
   }
-  if (look.problems.length > 0) {
-    throw new Error(`${look.problems.join("\n")}\nTo look again, run: npm run setup -- --check`);
-  }
-  say(`Both addresses answer as they should. Now open https://${config.ADMIN_HOST} and log in.`);
-  if (live !== undefined || options.check) return;
+  report(look, tools, config);
+  if (!first) return;
   if (!isYes(await ask("Do you see the list of links? (yes/no)"))) {
     throw new Error('The table under "You cannot log in" in docs/runbook.md says what to do for each message.');
   }
+  await rm(UNFINISHED, { force: true });
   say("Ginnel is ready. Create a link, open it, then make a first backup: npm run backup");
+}
+
+function report({ problems }: Look, { say }: Tools, config: Config): void {
+  if (problems.length > 0) {
+    throw new Error(`${problems.join("\n")}\nTo look again, run: npm run setup -- --check`);
+  }
+  say(`Both addresses answer as they should. Now open https://${config.ADMIN_HOST} and log in.`);
 }
 
 const isYes = (answer: string): boolean => /^y(?:es)?$/i.test(answer);
@@ -162,7 +181,8 @@ async function checkSettings({ run, say }: Tools, live: boolean): Promise<Config
   const result = readConfig(vars);
   if ("problems" in result) problems.push(result.problems);
   for (const key of ["LINK_HOST", "ADMIN_HOST"]) {
-    if (!settings.routes.some((route) => route.pattern === vars[key])) problems.push(`"routes" does not have ${key}`);
+    const hosts = settings.routes.map((route) => (typeof route === "string" ? route : route.pattern).split("/", 1)[0]);
+    if (!hosts.includes(vars[key])) problems.push(`"routes" does not have ${key}`);
   }
   // Access does not cover the extra addresses that Cloudflare can give a Worker.
   if (settings.workers_dev !== false || settings.preview_urls !== false) {
@@ -172,17 +192,33 @@ async function checkSettings({ run, say }: Tools, live: boolean): Promise<Config
   return result.config;
 }
 
-/** An update can write several rows for each link, and the free plan allows 100,000 a day. */
-async function checkSize({ run }: Tools): Promise<void> {
+interface Size {
+  schema: string;
+  links: number;
+}
+
+/** Undefined for a database without tables. */
+async function readSize({ run }: Tools): Promise<Size | undefined> {
   const sql =
     "SELECT (SELECT value FROM settings WHERE key = 'schema') AS schema, (SELECT count(*) FROM links) AS links";
-  const answer = await run("wrangler", ["d1", "execute", "DB", "--remote", "--json", "--command", sql]);
-  const [{ results }] = JSON.parse(answer) as [{ results: [{ schema: string; links: number }] }];
-  const [{ schema, links }] = results;
-  if (links > 20_000 && Number(schema) < (await readdir("migrations")).length) {
+  try {
+    const answer = await run("wrangler", ["d1", "execute", "DB", "--remote", "--json", "--command", sql]);
+    return (JSON.parse(answer) as [{ results: [Size] }])[0].results[0];
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("no such table")) return undefined;
+    throw error;
+  }
+}
+
+const countMigrations = async (): Promise<number> => (await readdir("migrations")).length;
+
+/** New tables or indexes can need several written rows for each link, and the free plan allows 100,000 a day. */
+async function checkSize(tools: Tools, command: string): Promise<void> {
+  const size = await readSize(tools);
+  if (size && size.links > 20_000 && Number(size.schema) < (await countMigrations())) {
     throw new Error(
-      `This update changes the database, and ${links} links could use up the free plan's daily limit. Then every link ` +
-        "stops until midnight UTC. Nothing was changed. If your account has the paid plan, run: npm run update -- --paid",
+      `This changes the database, and ${size.links} links could use up the free plan's daily limit. Then every link ` +
+        `stops until midnight UTC. Nothing was changed. If your account has the paid plan, run: npm run ${command} -- --paid`,
     );
   }
 }
@@ -193,10 +229,10 @@ interface Look {
   aud?: string;
 }
 
-async function lookUntilRight(tools: Tools, config: Config, attempts: number): Promise<Look> {
+async function lookUntilRight(tools: Tools, config: Config): Promise<Look> {
   for (let attempt = 1; ; attempt++) {
     const look = await lookFromOutside(tools, config);
-    if (look.problems.length === 0 || look.aud !== undefined || attempt >= attempts) return look;
+    if (look.problems.length === 0 || look.aud !== undefined || attempt === 30) return look;
     await tools.wait(10_000);
   }
 }

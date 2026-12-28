@@ -8,5 +8,7 @@ await main(async () => {
   const files = [fileName(backup.created_at, "-links.csv"), fileName(backup.created_at, "-clicks.csv")] as const;
   await save(files[0], linksToCsv(backup));
   await save(files[1], clicksToCsv(backup));
-  console.log(`Saved ${files.join(" and ")}. They have no history, so they do not replace: npm run backup`);
+  console.log(
+    `Saved ${files.join(" and ")}. They have no history and no old names, so they do not replace: npm run backup`,
+  );
 });

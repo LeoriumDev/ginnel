@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { setup } from "../../scripts/guide.ts";
-import type { Tools } from "../../scripts/tools.ts";
+import { type Tools, tools } from "../../scripts/tools.ts";
 import { update } from "../../scripts/updating.ts";
 
 const TAG = "a".repeat(64);
@@ -28,7 +28,12 @@ class World {
   done: string[] = [];
   said: string[] = [];
   secrets = "[]";
-  tables = { schema: "1", links: 10 };
+  tables: { schema: string; links: number } | undefined;
+  /** What the person answers when Wrangler asks whether to change the tables. */
+  migrates = true;
+  /** Cloudflare has the program, but the addresses do not lead to it yet. */
+  halfDeployed = false;
+  protected = true;
   tag = TAG;
   health = '{"ok":true}';
   linkNeedsLogin = false;
@@ -40,7 +45,7 @@ class World {
     "Use it?": "yes",
     "team name": "team.cloudflareaccess.com",
     "(AUD) Tag": TAG,
-    "now? (yes/no)": "yes",
+    "Open Ginnel on": "yes",
     "list of links?": "yes",
   };
   steps = 0;
@@ -61,9 +66,17 @@ class World {
     if (command.startsWith("wrangler d1 list")) return JSON.stringify(this.databases);
     if (command.startsWith("wrangler d1 create"))
       this.databases.push({ name: command.split(" ")[3]!, uuid: "22222222-2222-4222-8222-222222222222" });
-    if (command.startsWith("wrangler d1 execute")) return JSON.stringify([{ results: [this.tables] }]);
+    if (command.startsWith("wrangler d1 execute")) {
+      if (!this.tables) throw new Error("no such table: settings");
+      return JSON.stringify([{ results: [this.tables] }]);
+    }
+    if (command.startsWith("wrangler d1 migrations") && this.migrates)
+      this.tables = { links: 10, ...this.tables, schema: "2" };
     if (command === "wrangler secret list") return this.secrets;
-    if (command === "wrangler deploy") this.versions.push(`version-${this.versions.length + 1}`);
+    if (command === "wrangler deploy") {
+      this.versions.push(`version-${this.versions.length + 1}`);
+      if (this.halfDeployed) throw new Error("only partially updated");
+    }
     if (command.startsWith("wrangler deployments")) {
       if (this.versions.length === 0) throw new Error("This Worker does not exist. [code: 10007]");
       return JSON.stringify(this.versions.map((version_id) => ({ versions: [{ version_id }] })));
@@ -97,8 +110,9 @@ class World {
         const url = new URL(address);
         if (url.hostname.endsWith(".cloudflareaccess.com"))
           return new Response("{}", { status: url.hostname.startsWith("team.") ? 200 : 404 });
-        if (this.versions.length === 0) throw new Error("no such address");
-        return url.hostname.startsWith("admin.") || this.linkNeedsLogin ? login : new Response(this.health);
+        if (this.versions.length === 0 || this.halfDeployed) throw new Error("no such address");
+        const needsLogin = url.hostname.startsWith("admin.") ? this.protected : this.linkNeedsLogin;
+        return needsLogin ? login : new Response(this.health);
       }),
   };
 
@@ -162,12 +176,73 @@ describe("the setup", () => {
     }
   });
 
+  test("finishes a first deployment that failed halfway", async () => {
+    const world = new World();
+    world.halfDeployed = true;
+    await expect(world.setup()).rejects.toThrow("only partially updated");
+    world.halfDeployed = false;
+    world.said = [];
+    // The addresses still have to be connected, although Cloudflare knows the program already.
+    const { fetch } = world.tools;
+    world.tools.fetch = async (address) => {
+      if (world.versions.length < 2 && address.includes(".example.net")) throw new Error("no such address");
+      return fetch(address);
+    };
+    await world.setup();
+    expect(world.versions).toHaveLength(2);
+    expect(world.said.at(-1)).toContain("Ginnel is ready");
+  });
+
+  test("corrects a wrong tag also after a stop", async () => {
+    const world = new World();
+    world.answers["(AUD) Tag"] = "b".repeat(64);
+    const { fetch } = world.tools;
+    world.tools.fetch = async (address) => {
+      if (address.includes("admin.")) throw new Error("stopped here");
+      return fetch(address);
+    };
+    world.tools.wait = async () => {
+      throw new Error("stopped here");
+    };
+    await expect(world.setup()).rejects.toThrow("stopped here");
+    world.tools.fetch = fetch;
+    await world.setup();
+    expect(await settings()).toContain(TAG);
+  });
+
+  test("does not deploy if the person did not want the tables to change", async () => {
+    const world = new World();
+    world.migrates = false;
+    await expect(world.setup()).rejects.toThrow("The tables were not changed");
+    expect(world.versions).toEqual([]);
+  });
+
+  test("never says ready if strangers see no login page, or the owner no links", async () => {
+    const world = new World();
+    world.protected = false;
+    await expect(world.setup()).rejects.toThrow("admin.example.net does not lead to the login of team");
+    world.protected = true;
+    world.answers["list of links?"] = "no";
+    await expect(world.setup()).rejects.toThrow("You cannot log in");
+    expect(world.said.join()).not.toContain("Ginnel is ready");
+  });
+
+  test("accepts addresses written as a route of a zone", async () => {
+    const world = await finished();
+    await change(
+      '{ "pattern": "go.example.net", "custom_domain": true }',
+      '{ "pattern": "go.example.net/*", "zone_name": "example.net" }, "other.example.net/*"',
+    );
+    await world.setup();
+    expect(world.said.at(-1)).toContain("up to date");
+  });
+
   test("on a finished installation, only updates the tables", async () => {
     const world = await finished();
     const file = await settings();
     world.answers = {};
     await world.setup();
-    expect(world.done.filter((command) => !/whoami|list/.test(command))).toEqual([
+    expect(world.done.filter((command) => !/whoami|list|execute/.test(command))).toEqual([
       "wrangler d1 migrations apply DB --remote",
     ]);
     expect(world.versions).toHaveLength(1);
@@ -215,7 +290,7 @@ describe("the setup", () => {
     world.answers["Use it?"] = "no";
     await expect(world.setup()).rejects.toThrow("another database_name");
     world.answers["Use it?"] = "yes";
-    world.answers["now? (yes/no)"] = "no";
+    world.answers["Open Ginnel on"] = "no";
     await world.setup();
     expect(await settings()).toContain("33333333-3333-4333-8333-333333333333");
     expect(world.count("wrangler d1 create")).toBe(0);
@@ -278,6 +353,17 @@ describe("the setup", () => {
   });
 });
 
+test("the real tools return what a program says, or name the program that failed", async () => {
+  process.chdir(home);
+  expect(await tools.run("node", ["--print", "6 * 7"])).toBe("42\n");
+  await expect(tools.run("node", ["--eval", "console.error('why'); process.exit(3)"])).rejects.toThrow(
+    /This command failed: node --eval .*why/s,
+  );
+  expect(await tools.run("wrangler", ["--version"])).toMatch(/\d+\.\d+/);
+  expect(await tools.run("npm", ["--version"])).toMatch(/\d+\.\d+/);
+  await expect(tools.ask("Is anyone there?")).rejects.toThrow("Run it in a terminal");
+});
+
 describe("the update", () => {
   const run = (world: World, options: Partial<{ installed: () => boolean; paid: boolean }> = {}) =>
     update(world.tools, { installed: () => true, paid: false, ...options });
@@ -286,9 +372,9 @@ describe("the update", () => {
     const world = await finished();
     await run(world);
     expect(world.done).toEqual([
-      "git status --porcelain",
-      "node scripts/backup.ts",
+      "git status --porcelain --untracked-files=no",
       "wrangler deployments list --json",
+      "node scripts/backup.ts",
       "git pull --ff-only",
       "npm ci",
       "node scripts/setup.ts --deploy",
@@ -302,22 +388,47 @@ describe("the update", () => {
   test("continues after an installation of the packages that was interrupted", async () => {
     const world = await finished();
     await run(world, { installed: () => false });
-    expect(world.done.slice(1, 3)).toEqual(["npm ci", "node scripts/backup.ts"]);
+    expect(world.done.slice(1, 3)).toEqual(["npm ci", "wrangler deployments list --json"]);
   });
 
   test("names the version that worked, also after a second try", async () => {
     const world = await finished();
     world.fail = "node scripts/setup.ts";
     await expect(run(world)).rejects.toThrow("still use the old one");
-    for (const broken of ["version-2", "version-3"]) {
-      world.versions.push(broken);
-      await expect(run(world)).rejects.toThrow("npx wrangler rollback version-1\n");
-    }
-    world.fail = undefined;
+    // The new version goes live, but something after that fails.
+    const deployAndFail = () => {
+      const { run: original } = world.tools;
+      world.fail = undefined;
+      world.tools.run = async (program, args, show) => {
+        if (args[0] !== "scripts/setup.ts") return original(program, args, show);
+        world.versions.push(`version-${world.versions.length + 1}`);
+        throw new Error("a check failed");
+      };
+      return () => (world.tools.run = original);
+    };
+    const repair = deployAndFail();
+    await expect(run(world)).rejects.toThrow("npx wrangler rollback version-1\n");
+    world.answers["Does Ginnel work now?"] = "no";
+    await expect(run(world)).rejects.toThrow("npx wrangler rollback version-1\n");
+    // The person repaired it meanwhile, so the version from long ago must not come back.
+    world.answers["Does Ginnel work now?"] = "yes";
+    await expect(run(world)).rejects.toThrow("npx wrangler rollback version-3\n");
+    repair();
     await run(world);
-    world.fail = "node scripts/setup.ts";
-    world.versions.push("version-4");
-    await expect(run(world)).rejects.toThrow("still use the old one");
+    delete world.answers["Does Ginnel work now?"];
+    await run(world);
+  });
+
+  test("names the way back also without a network, and needs an installation", async () => {
+    const world = await finished();
+    const { run: original } = world.tools;
+    world.tools.run = async (program, args, show) => {
+      if (args[0] !== "scripts/setup.ts") return original(program, args, show);
+      world.fail = "wrangler deployments";
+      throw new Error("no network");
+    };
+    await expect(run(world)).rejects.toThrow("npx wrangler rollback version-1\n");
+    await expect(run(new World())).rejects.toThrow("npm run setup");
   });
 
   test("stops if Ginnel's own files were changed, or without a terminal", async () => {
@@ -335,10 +446,10 @@ describe("the update", () => {
     const world = await finished();
     world.tables = { schema: "1", links: 30_000 };
     await expect(world.setup({ deploy: true })).rejects.toThrow("npm run update -- --paid");
+    await expect(world.setup()).rejects.toThrow("npm run setup -- --paid");
     expect(world.count("wrangler d1 migrations")).toBe(0);
     await world.setup({ deploy: true, paid: true });
     expect(world.versions).toHaveLength(2);
-    world.tables.schema = "2";
     await world.setup({ deploy: true });
     expect(world.versions).toHaveLength(3);
   });

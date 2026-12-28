@@ -18,7 +18,8 @@ export interface Tools {
 /** npm writes this file last, so it is missing after an installation that was interrupted. */
 export const installed = (): boolean => existsSync("node_modules/.package-lock.json");
 
-const terminal = process.stdin.isTTY && process.stdout.isTTY;
+// With "CI" set, Wrangler answers its own questions, also in a terminal.
+const terminal = process.stdin.isTTY && process.stdout.isTTY && !process.env["CI"];
 
 export const tools: Tools = {
   terminal,

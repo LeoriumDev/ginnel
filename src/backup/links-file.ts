@@ -1,6 +1,6 @@
 import { parseDestination } from "../links/destination.ts";
 import { parseName } from "../links/name.ts";
-import { LONGEST_NOTE, type Values } from "../links/values.ts";
+import { LONGEST_NOTE, VALUES, type Values } from "../links/values.ts";
 import type { Backup } from "./format.ts";
 import { type Row, parseCsv, toCsv } from "./csv.ts";
 
@@ -9,6 +9,7 @@ const COLUMNS = {
   // "name" is late, because some tools call the title of a link that.
   name: [
     "slug",
+    "slashtag",
     "shortcode",
     "keyword",
     "backhalf",
@@ -84,15 +85,17 @@ export function checkLinks(
     const cell = (column: Column) => cells[position.get(column) ?? -1]?.trim() ?? "";
     const problem = (reason: string) =>
       result.problems.push({ line, text: `${cell("name") || "(no name)"}: ${reason}` });
-    // Some tools give the whole short address.
-    const parsed = parseName(cell("name").replace(/^https?:\/\/[^/]*\//i, ""));
+    // Some tools give the whole short address. No name contains a full stop, so that is always a hostname.
+    const parsed = parseName(cell("name").replace(/^(?:https?:\/\/[^/]*|[^/]*\.[^/]*)\//i, ""));
     const destination = parseDestination(cell("url"), ownHosts);
     const [note, state, pass] = [
       cells[position.get("note") ?? -1] ?? "",
       cell("state") || "active",
       cell("pass") || "utm",
     ];
-    if ("problem" in parsed) problem(NAME_PROBLEM[parsed.problem]);
+    if (cells.slice(headers.length).some((value) => value !== "")) {
+      problem("the line has more cells than the first one. A comma needs quotation marks around its cell");
+    } else if ("problem" in parsed) problem(NAME_PROBLEM[parsed.problem]);
     else if ("problem" in destination) problem(DESTINATION_PROBLEM[destination.problem]);
     else if (note.length > LONGEST_NOTE) problem("the note is longer than 1,000 characters");
     // Guessing here could open a link again that was blocked.
@@ -104,9 +107,14 @@ export function checkLinks(
     else {
       seen.set(parsed.name, line);
       const owner = latest.get(owners.get(parsed.name) ?? "");
-      if (!owner) result.good.push({ name: parsed.name, url: destination.url, note, state, pass });
-      else if (owner.name === parsed.name && owner.url === destination.url) result.known.push(parsed.name);
-      else problem("another link has or once had this name");
+      const wanted: Values = { name: parsed.name, url: destination.url, note, state, pass };
+      if (!owner) result.good.push(wanted);
+      else if (owner.name === parsed.name && owner.url === destination.url) {
+        // A column that the file does not have says nothing, but a link that is off should not go unnoticed.
+        const other = VALUES.filter((key) => (position.has(key) || key === "state") && owner[key] !== wanted[key]);
+        if (other.length === 0) result.known.push(parsed.name);
+        else problem(`it is here already with another ${other.join(" and ")}, and stays as it is`);
+      } else problem("another link has or once had this name");
     }
   }
   return result;
@@ -128,21 +136,29 @@ const DESTINATION_PROBLEM = {
   loop: "the destination is this link shortener itself",
 };
 
-/** A list of objects, or Ginnel's own backup, whose links are taken as they were last. */
+/** Reads the letters of a file. Other encodings than UTF-8 would silently turn into wrong ones. */
+export function decode(bytes: Uint8Array): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes);
+  } catch {
+    throw new Error('This file is not in UTF-8. In Excel, save it as "CSV UTF-8 (Comma delimited)".');
+  }
+}
+
+/** A list of objects, alone or as "links" in an object. */
 function fromJson(text: string): Row[] {
-  const content = JSON.parse(text.replace(/^\uFEFF/, "")) as unknown;
-  const { links, changes } = content as { links?: unknown; changes?: { link_id: string; version: number }[] };
-  const list = Array.isArray(changes)
-    ? [...Map.groupBy(changes, (change) => change.link_id).values()].map((all) =>
-        all.reduce((last, change) => (change.version > last.version ? change : last)),
-      )
-    : (links ?? content);
+  const content = JSON.parse(text.replace(/^\uFEFF/, "")) as { links?: unknown; format?: unknown };
+  if (content.format === "ginnel-backup") {
+    throw new Error("This is a backup of Ginnel. To bring it back with its history, use: npm run restore");
+  }
+  const list = content.links ?? content;
   if (!Array.isArray(list) || list.some((one) => typeof one !== "object" || one === null)) {
     throw new Error("This JSON file has no list of links.");
   }
   const objects = list as Record<string, unknown>[];
   const headers = [...new Set(objects.flatMap((one) => Object.keys(one)))];
-  const cell = (value: unknown) => (typeof value === "string" || typeof value === "number" ? String(value) : "");
+  const cell = (value: unknown) =>
+    typeof value === "string" ? value : JSON.stringify(value ?? "").replace(/^""$/, "");
   // A JSON file has no useful lines, so the position in the list is given instead.
   return [
     { line: 0, cells: headers },
