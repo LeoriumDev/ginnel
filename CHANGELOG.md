@@ -15,7 +15,7 @@ The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). [COMP
 ### Changed
 
 - Opening the list of links reads far fewer database rows: with 2,000 links about 2,050 instead of 6,000. In return, creating a link writes 8 rows instead of 5, and changing one 6 instead of 3
-- **Updating** writes about three rows per link, once. Only if you have more than 30,000 links on the free plan: that uses up the daily limit of 100,000, and all links stop until midnight UTC. Change to the paid plan before the update
+- **Updating** writes about three rows per link, once, which counts towards the free plan's daily limit of 100,000. With more than 20,000 links, `npm run setup` and `npm run update` stop before that unless `--paid` is given
 
 ### Fixed
 

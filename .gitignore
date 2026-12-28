@@ -1,6 +1,7 @@
 node_modules/
 .wrangler/
 /wrangler.jsonc
+/wrangler.jsonc.new
 .dev.vars*
 .env*
 backups/

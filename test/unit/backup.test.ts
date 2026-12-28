@@ -236,6 +236,9 @@ describe("the commands", () => {
     await writeFile(file, "slug,url\nthree,https://example.com/3\n");
     await expect(run2("import", file)).rejects.toThrow("Run it in a terminal");
 
+    await run2("sql", "DROP TRIGGER changes_apply_first");
+    await expect(run2("import", file, "--yes")).rejects.toThrow("not complete");
+
     const [links, clicks] = /Saved (\S+) and (\S+)\. /.exec(await run2("export"))!.slice(1);
     folders.push(links!, clicks!);
     const rows = (await readFile(links!, "utf8")).split("\r\n");

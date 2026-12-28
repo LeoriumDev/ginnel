@@ -48,14 +48,16 @@ describe("checking a file of links", () => {
       '{"links":[{"title":"Hello","slashtag":"abc","shortUrl":"rebrand.ly/x","destination":"https://example.com/"}]}',
     ],
     ["short addresses without https", "Link;Long URL;Title\nbit.ly/abc;https://example.com/;Hello"],
+    ["Bitly's export", "Bitlink,Custom Bitlink,Long URL,Clicks,Status\nbit.ly/abc,,https://example.com/,7,active", ""],
+    ["quoted headers", 'slug;url;"title, a, b"\nabc;https://example.com/;Hello', ""],
     ["Short.io", "Path;Original URL;Title\nabc;https://example.com/;Hello"],
     ["Dub", "key,url,comments\nabc,https://example.com/,Hello"],
     ["Kutt", '[{"address":"abc","target":"https://example.com/","description":"Hello"}]'],
     ["a tool where the name is a title", "name,slug,url,note\nMy page,abc,https://example.com/,Hello"],
     ["a list in an object", '{"links":[{"slug":"abc","url":"https://example.com/","comment":"Hello","id":7}]}'],
-  ])("finds the columns of %s", (_tool, text) => {
+  ])("finds the columns of %s", (_tool, text, note = "Hello") => {
     expect(check(text)).toMatchObject({
-      good: [{ name: "abc", url: "https://example.com/", note: "Hello", state: "active", pass: "utm" }],
+      good: [{ name: "abc", url: "https://example.com/", note, state: "active", pass: "utm" }],
       problems: [],
     });
   });
@@ -120,6 +122,17 @@ describe("checking a file of links", () => {
     });
     // The file says nothing about notes, so that is no difference.
     expect(other({ note: "mine" })).toHaveLength(2);
+  });
+
+  test("never opens a link that another tool has switched off", () => {
+    const problems = (text: string) => check(text).problems.map((problem) => problem.text);
+    expect(check("slug,url,Status\na,example.com,blocked").good).toMatchObject([{ state: "blocked" }]);
+    expect(problems("slug,url,Status\na,example.com,Archived")).toEqual(['a: the state "Archived" is not known']);
+    expect(problems('[{"slug":"a","url":"example.com","state":false}]')).toEqual(['a: the state "false" is not known']);
+    expect(() => check("slug,url,state,Status\na,example.com,active,blocked")).toThrow("two columns for the state");
+    expect(check("slug,url,state,Status\na,example.com,active,blocked", { state: "Status" }).good).toMatchObject([
+      { state: "blocked" },
+    ]);
   });
 
   test("notices cells and letters that would be lost", () => {

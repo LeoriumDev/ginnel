@@ -87,7 +87,7 @@ export async function readBackup(target: Target): Promise<Backup> {
 }
 
 /** Reads the history as it was at one moment, although it takes several questions. */
-async function readChanges(target: Target): Promise<Record<string, unknown>[]> {
+export async function readChanges(target: Target): Promise<Record<string, unknown>[]> {
   for (let attempt = 0; attempt < 5; attempt++) {
     const rows = await readTable(target, "changes");
     // Rows are only ever added. If there are no more than were read, none was added in between.

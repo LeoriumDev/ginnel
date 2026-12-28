@@ -20,11 +20,12 @@ const COLUMNS = {
     "name",
     "shorturl",
     "shortlink",
+    "bitlink",
     "link",
   ],
   url: ["url", "longurl", "originalurl", "destination", "destinationurl", "target", "targeturl", "longlink"],
   note: ["note", "notes", "comment", "comments", "description", "title"],
-  state: ["state"],
+  state: ["state", "status"],
   pass: ["pass"],
 } as const;
 export type Column = keyof typeof COLUMNS;
@@ -39,6 +40,17 @@ export interface Checked {
   /** Links that exist already with this name and destination, for example from a first try. */
   known: string[];
   problems: { line: number; text: string }[];
+}
+
+type Change = Backup["changes"][number];
+
+/** Every link as it is now, by its ID. */
+function latestOf(changes: readonly Change[]): Map<string, Change> {
+  const latest = new Map<string, Change>();
+  for (const change of changes) {
+    if (change.version > (latest.get(change.link_id)?.version ?? 0)) latest.set(change.link_id, change);
+  }
+  return latest;
 }
 
 /** Checks every link of a CSV or JSON file by the rules of the admin page. Saves nothing. */
@@ -68,11 +80,14 @@ export function checkLinks(
     }
   }
 
-  const owners = new Map(existing.changes.map((change) => [change.name, change.link_id]));
-  const latest = new Map<string, Backup["changes"][number]>();
-  for (const change of existing.changes) {
-    if (change.version > (latest.get(change.link_id)?.version ?? 0)) latest.set(change.link_id, change);
+  // Taking the wrong one could open a link again that was switched off.
+  const states = headers.filter((one) => ["state", "status"].includes(simple(one)));
+  if (states.length > 1 && chosen.state === undefined) {
+    throw new Error(`The file has two columns for the state. Name the right one, for example: --state "${states[0]}"`);
   }
+
+  const owners = new Map(existing.changes.map((change) => [change.name, change.link_id]));
+  const latest = latestOf(existing.changes);
   const result: Checked = {
     used: Object.fromEntries([...position].map(([column, index]) => [column, headers[index]])),
     unused: headers.filter((_, index) => ![...position.values()].includes(index)),
@@ -195,10 +210,7 @@ export function linksToCsv({ changes, clicks }: Backup): string {
 
 /** Every counter, with the link's name today and the name that was visited. */
 export function clicksToCsv({ changes, clicks }: Backup): string {
-  const latest = new Map<string, Backup["changes"][number]>();
-  for (const change of changes) {
-    if (change.version > (latest.get(change.link_id)?.version ?? 0)) latest.set(change.link_id, change);
-  }
+  const latest = latestOf(changes);
   return toCsv([
     ["day", "link", "visited_name", "via", "kind", "source", "country", "device", "count"],
     ...clicks.map((click) => [

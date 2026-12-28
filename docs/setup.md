@@ -14,7 +14,7 @@ npm run setup
 
 It asks for your two addresses and who may use the admin page, creates the database, explains the login page, and opens Ginnel at the end. It says before it opens anything. **You can stop at any time**: run `npm run setup` again and it continues.
 
-Your answers are in `wrangler.jsonc`, which Git ignores. Both addresses must be free. **If Wrangler asks whether to replace a DNS record or to take an address from another Worker, answer no**, unless you no longer need what is there.
+Your answers are in `wrangler.jsonc`, which Git ignores. If your login has several Cloudflare accounts, Wrangler lists them and stops: add the right one to that file as `"account_id": "…"`. Both addresses must be free. **If Wrangler asks whether to replace a DNS record or to take an address from another Worker, answer no**, unless you no longer need what is there.
 
 **The order matters.** The login page (step 2) comes before the first deployment, so the admin page is never open to strangers. Ginnel checks every login itself as well, and refuses everyone while this is set up wrongly.
 
@@ -66,7 +66,7 @@ Export your links from the tool you use now as CSV or JSON, then:
 npm run import -- links.csv
 ```
 
-It guesses which column is which, shows the first links and every line that cannot be added, and asks before it saves anything. If a guess is wrong, name the column: `--name "Short Code" --url "Long URL" --note "Title"`. You can run it again with the same file: links that are here already are skipped.
+It guesses which column is which, shows the first links and every line that cannot be added, and asks before it saves anything. If a guess is wrong, name the column: `--name "Short Code" --url "Long URL" --note "Title"`. Bitly writes your own names into a second column, so import its file twice, the first time with `--name "Custom Bitlink"`. You can run it again with the same file: links that are here already are skipped.
 
 Ginnel's names have no capital letters, "_" or full stops. Capital letters do not matter when a link is opened, but two names that differ only by them cannot both be added. Clicks from before are not imported. While Cloudflare saves the links, it can stop answering for a moment, so import at a quiet time.
 

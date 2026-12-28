@@ -2,9 +2,9 @@
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { parseArgs } from "node:util";
-import { newLinksToSql, rowsWritten } from "../src/backup/format.ts";
+import { type Backup, newLinksToSql, rowsWritten } from "../src/backup/format.ts";
 import { checkLinks, decode } from "../src/backup/links-file.ts";
-import { checkRows, countMismatches, countSaved, main, readBackup, runSql } from "./database.ts";
+import { checkRows, countMismatches, countSaved, main, isComplete, readChanges, runSql } from "./database.ts";
 import { readSettings } from "./settings-file.ts";
 import { tools } from "./tools.ts";
 
@@ -31,12 +31,14 @@ await main(async () => {
   const [file] = positionals;
   if (file === undefined) throw new Error("Name the file, for example: npm run import -- links.csv");
   const { vars } = await readSettings(config);
-  const before = await readBackup(target);
+  // A missing rule would let a link into the history that never works.
+  if (!(await isComplete(target))) throw new Error("The database is not complete; see docs/runbook.md.");
+  const changesBefore = (await readChanges(target)) as Backup["changes"];
   const { used, unused, good, known, problems } = checkLinks(
     decode(await readFile(file)),
     columns,
     [vars?.["LINK_HOST"], vars?.["ADMIN_HOST"]].map((host) => host?.trim().toLowerCase() ?? ""),
-    before,
+    { changes: changesBefore },
   );
 
   console.log("Columns:");
@@ -44,7 +46,9 @@ await main(async () => {
   if (unused.length > 0) console.log(`  not used: ${unused.join(", ")}`);
   for (const { line, text: reason } of problems) console.log(`Line ${line}: ${reason}`);
   if (known.length > 0) console.log(`${known.length} links are here already.`);
-  for (const link of good.slice(0, 5)) console.log(`  /${link.name} → ${link.url}`);
+  for (const link of good.slice(0, 5)) {
+    console.log(`  /${link.name} → ${link.url}${link.state === "active" ? "" : ` (${link.state})`}`);
+  }
   if (good.length > 5) console.log(`  … and ${good.length - 5} more`);
   if (problems.length > 0) console.log(`${problems.length} lines are left out, for the reasons above.`);
   if (good.length === 0) return console.log("There is nothing to add.");
@@ -59,7 +63,7 @@ await main(async () => {
     changed_by: by,
     changed_at: now,
   }));
-  checkRows(rowsWritten({ ...before, changes, clicks: [], sources: [] }), target, paid);
+  checkRows(rowsWritten({ changes, clicks: [], sources: [] }), target, paid);
   if (!local) console.log("Cloudflare can stop answering your links for a moment while it saves them.");
   if (!yes && !/^y(?:es)?$/i.test(await tools.ask(`Add ${good.length} links? (yes/no)`))) {
     return console.log("Nothing was changed.");

@@ -115,7 +115,7 @@ function quote(value: string | number | null): string {
 }
 
 /** About how many rows a restore writes. Each change also updates the link, its name and their indexes. */
-export function rowsWritten(backup: Backup): number {
+export function rowsWritten(backup: Pick<Backup, "changes" | "clicks" | "sources">): number {
   return backup.changes.length * 8 + backup.clicks.length + backup.sources.length;
 }
 

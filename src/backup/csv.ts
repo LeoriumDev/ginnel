@@ -8,7 +8,8 @@ export interface Row {
 export function parseCsv(text: string): Row[] {
   const input = text.replace(/^\uFEFF/, "");
   const [first = ""] = input.split(/\r?\n/, 1);
-  const count = (sign: string) => first.split(sign).length;
+  const headers = first.replaceAll(/"[^"]*"/g, "");
+  const count = (sign: string) => headers.split(sign).length;
   const separator = [",", ";", "\t"].reduce((best, sign) => (count(sign) > count(best) ? sign : best));
   const rows: Row[] = [];
   let row: Row = { line: 1, cells: [] };

@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { type Config, readConfig } from "../src/config.ts";
 import { readSettings } from "./settings-file.ts";
@@ -25,10 +25,19 @@ const REGIONS = new Set(["", "wnam", "enam", "weur", "eeur", "apac", "oc"]);
 /** Writes at once, so a setup that is stopped continues where it was. Everything else in the file stays. */
 async function replaceValue(old: string, value: string): Promise<void> {
   const text = await readFile(FILE, "utf8");
+  // Renaming happens at once, so a stop never leaves half a file.
   await writeFile(
-    FILE,
+    `${FILE}.new`,
     text.replaceAll(JSON.stringify(old), () => JSON.stringify(value)),
   );
+  await rename(`${FILE}.new`, FILE);
+}
+
+/** Wrangler returns normally after a "no" to one of its questions, so the live version tells what happened. */
+async function deploy(tools: Tools): Promise<void> {
+  const before = await deployedVersion(tools);
+  await tools.run("wrangler", ["deploy"], "show");
+  if ((await deployedVersion(tools)) === before) throw new Error("Nothing was deployed.");
 }
 
 export async function setup(tools: Tools, options: { check: boolean; deploy: boolean; paid: boolean }): Promise<void> {
@@ -69,7 +78,7 @@ export async function setup(tools: Tools, options: { check: boolean; deploy: boo
       await mkdir(".wrangler", { recursive: true });
       await writeFile(UNFINISHED, "");
     }
-    await run("wrangler", ["deploy"], "show");
+    await deploy(tools);
     say("Looking at both addresses from outside. A new one can take some minutes.");
     look = await lookUntilRight(tools, config);
   }
@@ -77,7 +86,7 @@ export async function setup(tools: Tools, options: { check: boolean; deploy: boo
     say("ACCESS_AUD belonged to another application. It is corrected now and deployed again.");
     await replaceValue(config.ACCESS_AUD, look.aud);
     config = await checkSettings(tools, true);
-    await run("wrangler", ["deploy"], "show");
+    await deploy(tools);
     look = await lookUntilRight(tools, config);
   }
   report(look, tools, config);
@@ -164,20 +173,20 @@ async function findDatabase({ run, ask }: Tools): Promise<string> {
   return created;
 }
 
-async function checkSettings({ run, say }: Tools, live: boolean): Promise<Config> {
+async function checkSettings({ run }: Tools, live: boolean): Promise<Config> {
   const settings = await readSettings(FILE);
   const vars = { ...settings.vars };
-  if (vars["OWNER_EMAILS"] === undefined) {
-    // It may be a secret instead, whose value nobody can read.
-    vars["OWNER_EMAILS"] = "secret@example.com";
-    if (!live || !(await run("wrangler", ["secret", "list"])).includes('"OWNER_EMAILS"')) {
-      say("OWNER_EMAILS is not set, so nobody can log in yet. Set it after this: npx wrangler secret put OWNER_EMAILS");
-    }
-  }
   const text = await readFile(FILE, "utf8");
   const problems = Object.entries(EMPTY)
     .filter(([, value]) => text.includes(JSON.stringify(value)))
     .map(([key, value]) => `${key} is still the example "${value}"`);
+  if (vars["OWNER_EMAILS"] === undefined) {
+    // It may be a secret instead, whose value nobody can read.
+    vars["OWNER_EMAILS"] = "secret@example.com";
+    if (!live || !(await run("wrangler", ["secret", "list"])).includes('"OWNER_EMAILS"')) {
+      problems.push("OWNER_EMAILS is missing, so nobody can log in");
+    }
+  }
   const result = readConfig(vars);
   if ("problems" in result) problems.push(result.problems);
   for (const key of ["LINK_HOST", "ADMIN_HOST"]) {
@@ -249,12 +258,14 @@ async function lookFromOutside({ fetch }: Tools, config: Config): Promise<Look> 
       return undefined;
     }
   };
-  const [link, page] = [
+  // Access can protect some paths only, so an open health address does not prove that links are open.
+  const [link, start, page] = [
     await visit(`https://${config.LINK_HOST}/_/health`),
+    await visit(`https://${config.LINK_HOST}/`),
     await visit(`https://${config.ADMIN_HOST}/`),
   ];
   const look: Look = { problems: [] };
-  if (link?.to?.hostname.endsWith(".cloudflareaccess.com")) {
+  if ([link, start].some((answer) => answer?.to?.hostname.endsWith(".cloudflareaccess.com"))) {
     look.problems.push(`${config.LINK_HOST} asks visitors to log in. Remove it from your Access application.`);
   } else if (link?.text !== '{"ok":true}') {
     look.problems.push(`https://${config.LINK_HOST}/_/health does not say {"ok":true}. See docs/runbook.md.`);

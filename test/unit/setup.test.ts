@@ -34,6 +34,8 @@ class World {
   /** Cloudflare has the program, but the addresses do not lead to it yet. */
   halfDeployed = false;
   protected = true;
+  /** What the person answers when Wrangler asks before a deployment, for example about an address in use. */
+  deploys = true;
   tag = TAG;
   health = '{"ok":true}';
   linkNeedsLogin = false;
@@ -73,7 +75,7 @@ class World {
     if (command.startsWith("wrangler d1 migrations") && this.migrates)
       this.tables = { links: 10, ...this.tables, schema: "2" };
     if (command === "wrangler secret list") return this.secrets;
-    if (command === "wrangler deploy") {
+    if (command === "wrangler deploy" && this.deploys) {
       this.versions.push(`version-${this.versions.length + 1}`);
       if (this.halfDeployed) throw new Error("only partially updated");
     }
@@ -147,6 +149,7 @@ describe("the setup", () => {
     expect(await settings()).toBe(expected);
     expect(world.done).toContain("wrangler d1 create ginnel --location weur");
     // The tables come first, so the program never runs without them.
+    expect(world.done).toContain("wrangler d1 migrations apply DB --remote");
     expect(world.done.indexOf("wrangler d1 migrations apply DB --remote")).toBeLessThan(
       world.done.indexOf("wrangler deploy"),
     );
@@ -172,6 +175,8 @@ describe("the setup", () => {
         expect(await settings(), step).toBe(file);
         expect(world.databases, step).toHaveLength(2);
         expect(world.versions, step).toHaveLength(1);
+        // A visit that fails is repeated, so the first run can be the one that finishes.
+        expect(world.said.join(), step).toContain("Ginnel is ready");
       }
     }
   });
@@ -215,6 +220,25 @@ describe("the setup", () => {
     world.migrates = false;
     await expect(world.setup()).rejects.toThrow("The tables were not changed");
     expect(world.versions).toEqual([]);
+  });
+
+  test("notices that the person did not want to deploy after all", async () => {
+    const world = new World();
+    world.deploys = false;
+    await expect(world.setup()).rejects.toThrow("Nothing was deployed");
+    const done = await finished();
+    done.deploys = false;
+    await expect(done.setup({ deploy: true })).rejects.toThrow("Nothing was deployed");
+  });
+
+  test("notices a login in front of the links, even if the health address is open", async () => {
+    const world = await finished();
+    const { fetch } = world.tools;
+    world.tools.fetch = async (address) => {
+      world.linkNeedsLogin = !address.endsWith("/_/health");
+      return fetch(address);
+    };
+    await expect(world.setup({ check: true })).rejects.toThrow("go.example.net asks visitors to log in");
   });
 
   test("never says ready if strangers see no login page, or the owner no links", async () => {
@@ -280,7 +304,7 @@ describe("the setup", () => {
     const world = await finished();
     world.tools.terminal = false;
     await expect(world.setup({ deploy: true })).rejects.toThrow("needs a terminal");
-    expect(world.count("wrangler deploy ")).toBe(0);
+    expect(world.done).not.toContain("wrangler deploy");
     expect(world.versions).toHaveLength(1);
   });
 
@@ -305,8 +329,7 @@ describe("the setup", () => {
     expect(world.said.join()).not.toContain("OWNER_EMAILS");
     expect(await settings()).not.toContain('"OWNER_EMAILS"');
     world.secrets = "[]";
-    await world.setup();
-    expect(world.said.join()).toContain("nobody can log in yet");
+    await expect(world.setup({ check: true })).rejects.toThrow("OWNER_EMAILS is missing, so nobody can log in");
   });
 
   test.each([
