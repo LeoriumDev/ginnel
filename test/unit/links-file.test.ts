@@ -5,8 +5,8 @@ import type { Backup } from "../../src/backup/format.ts";
 import { checkLinks, clicksToCsv, decode, linksToCsv } from "../../src/backup/links-file.ts";
 
 const HOSTS = ["go.example.com", "admin.example.com"];
-const check = (text: string, chosen = {}, changes: Backup["changes"] = []) =>
-  checkLinks(text, chosen, HOSTS, { changes });
+const check = (text: string, chosen = {}, changes: Backup["changes"] = [], collections: Backup["collections"] = []) =>
+  checkLinks(text, chosen, HOSTS, { changes, collections });
 const cells = (text: string) => parseCsv(text).map((row) => row.cells);
 
 describe("CSV", () => {
@@ -57,7 +57,7 @@ describe("checking a file of links", () => {
     ["a list in an object", '{"links":[{"slug":"abc","url":"https://example.com/","comment":"Hello","id":7}]}'],
   ])("finds the columns of %s", (_tool, text, note = "Hello") => {
     expect(check(text)).toMatchObject({
-      good: [{ name: "abc", url: "https://example.com/", note, state: "active", pass: "utm" }],
+      good: [{ name: "abc", url: "https://example.com/", note, state: "active", pass: "utm", collection: "" }],
       problems: [],
     });
   });
@@ -135,6 +135,23 @@ describe("checking a file of links", () => {
     ]);
   });
 
+  test("says so if a link is here already, but in another collection", () => {
+    const existing = [change("one", 1, "a", "https://example.com/")];
+    const again = (text: string, name: string) => check(text, {}, existing, [{ link_id: "one", name }]);
+    const [text, plain] = ["slug,url,folder\na,example.com,Summer", "slug,url\na,example.com"];
+    expect(again(text, "Summer").known).toEqual(["a"]);
+    expect(again(plain, "Summer").known).toEqual(["a"]);
+    expect(again(text, "Winter").problems).toEqual([
+      { line: 2, text: "a: it is here already with another collection, and stays as it is" },
+    ]);
+  });
+
+  test("takes over folders, but not a name that is too long", () => {
+    const { good, problems } = check(`slug,url,Folder\na,example.com, Summer \nb,example.com,${"x".repeat(51)}`);
+    expect(good).toMatchObject([{ name: "a", collection: "Summer" }]);
+    expect(problems).toEqual([{ line: 3, text: "b: the name of the collection is longer than 50 characters" }]);
+  });
+
   test("notices cells and letters that would be lost", () => {
     expect(check("slug,url\nabc,https://example.com/a,b,c\ndef,https://example.com/,,").problems).toEqual([
       {
@@ -165,7 +182,7 @@ test("an export can be imported again, and a blocked link stays blocked", () => 
     created_at: "2026-12-24T00:00:00.000Z",
     settings: {},
     sources: [],
-    collections: [],
+    collections: [{ link_id: "one", name: "Summer, sun" }],
     changes: [
       {
         ...shared,
@@ -196,8 +213,17 @@ test("an export can be imported again, and a blocked link stays blocked", () => 
       { ...click, day: "2026-12-04", kind: "bot", count: 50 },
     ],
   };
-  const wanted = [{ name: "new", url: "https://example.com/", note: 'a "b",\n c ', state: "blocked", pass: "all" }];
+  const wanted = [
+    {
+      name: "new",
+      url: "https://example.com/",
+      note: 'a "b",\n c ',
+      state: "blocked",
+      pass: "all",
+      collection: "Summer, sun",
+    },
+  ];
   expect(check(linksToCsv(backup)).good).toEqual(wanted);
-  expect(cells(linksToCsv(backup))[1]?.slice(5)).toEqual(["7", "2026-12-01T00:00:00.000Z", "2026-12-02T00:00:00.000Z"]);
+  expect(cells(linksToCsv(backup))[1]?.slice(6)).toEqual(["7", "2026-12-01T00:00:00.000Z", "2026-12-02T00:00:00.000Z"]);
   expect(cells(clicksToCsv(backup))[1]).toEqual(["2026-12-03", "new", "old", "qr", "person", "", "TW", "phone", "3"]);
 });

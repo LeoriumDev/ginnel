@@ -70,6 +70,7 @@ export async function runSql(target: Target, sql: string): Promise<void> {
 /** Reads everything worth keeping and checks it, so a broken backup is noticed today and not in a year. */
 export async function readBackup(target: Target): Promise<Backup> {
   const settings = await query(target, "SELECT key, value FROM settings");
+  const schema = Number(settings.find((row) => row["key"] === "schema")?.["value"]);
   return Backup.parse({
     format: "ginnel-backup",
     version: BACKUP_VERSION,
@@ -82,7 +83,8 @@ export async function readBackup(target: Target): Promise<Backup> {
     // Clicks are read before changes, so every counted link is already part of the changes.
     clicks: await readTable(target, "clicks"),
     // Before the changes as well, for the same reason.
-    collections: await readTable(target, "collections"),
+    // An update makes a backup before it adds this table.
+    collections: schema < 3 ? [] : await readTable(target, "collections"),
     changes: await readChanges(target),
     sources: (await readTable(target, "sources")).map((row) => row["name"]),
   });
@@ -117,7 +119,7 @@ export async function countSaved(target: Target, by: string, at: string): Promis
   return Number(row?.["saved"]);
 }
 
-async function readTable(target: Target, table: keyof typeof TABLES): Promise<Record<string, unknown>[]> {
+export async function readTable(target: Target, table: keyof typeof TABLES): Promise<Record<string, unknown>[]> {
   const { columns, order } = TABLES[table];
   const rows: Record<string, unknown>[] = [];
   for (;;) {

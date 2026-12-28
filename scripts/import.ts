@@ -4,7 +4,16 @@ import { basename } from "node:path";
 import { parseArgs } from "node:util";
 import { type Backup, newLinksToSql, rowsWritten } from "../src/backup/format.ts";
 import { checkLinks, decode } from "../src/backup/links-file.ts";
-import { checkRows, countMismatches, countSaved, main, isComplete, readChanges, runSql } from "./database.ts";
+import {
+  checkRows,
+  countMismatches,
+  countSaved,
+  main,
+  isComplete,
+  readChanges,
+  readTable,
+  runSql,
+} from "./database.ts";
 import { readSettings } from "./settings-file.ts";
 import { tools } from "./tools.ts";
 
@@ -20,6 +29,7 @@ await main(async () => {
       note: text,
       state: text,
       pass: text,
+      collection: text,
       local: flag,
       paid: flag,
       yes: flag,
@@ -33,12 +43,15 @@ await main(async () => {
   const { vars } = await readSettings(config);
   // A missing rule would let a link into the history that never works.
   if (!(await isComplete(target))) throw new Error("The database is not complete; see docs/runbook.md.");
-  const changesBefore = (await readChanges(target)) as Backup["changes"];
+  const existing = {
+    collections: (await readTable(target, "collections")) as Backup["collections"],
+    changes: (await readChanges(target)) as Backup["changes"],
+  };
   const { used, unused, good, known, problems } = checkLinks(
     decode(await readFile(file)),
     columns,
     [vars?.["LINK_HOST"], vars?.["ADMIN_HOST"]].map((host) => host?.trim().toLowerCase() ?? ""),
-    { changes: changesBefore },
+    existing,
   );
 
   console.log("Columns:");
@@ -54,21 +67,29 @@ await main(async () => {
   if (good.length === 0) return console.log("There is nothing to add.");
 
   const [now, by] = [new Date().toISOString(), `import of ${basename(file)}`];
-  const changes = good.map((link) => ({
-    ...link,
-    link_id: crypto.randomUUID(),
+  const ids = good.map(() => crypto.randomUUID() as string);
+  const collections = good.flatMap(({ collection }, index) =>
+    collection === "" ? [] : [{ link_id: ids[index]!, name: collection }],
+  );
+  const changes = good.map((link, index) => ({
+    name: link.name,
+    url: link.url,
+    note: link.note,
+    state: link.state,
+    pass: link.pass,
+    link_id: ids[index]!,
     version: 1,
     id: crypto.randomUUID(),
     previous_id: null,
     changed_by: by,
     changed_at: now,
   }));
-  checkRows(rowsWritten({ changes, clicks: [], sources: [], collections: [] }), target, paid);
+  checkRows(rowsWritten({ changes, clicks: [], sources: [], collections }), target, paid);
   if (!local) console.log("Cloudflare can stop answering your links for a moment while it saves them.");
   if (!yes && !/^y(?:es)?$/i.test(await tools.ask(`Add ${good.length} links? (yes/no)`))) {
     return console.log("Nothing was changed.");
   }
-  await runSql(target, newLinksToSql(changes));
+  await runSql(target, newLinksToSql({ changes, collections }));
   if ((await countSaved(target, by, now)) !== changes.length || (await countMismatches(target)) > 0) {
     throw new Error("Some links are missing. Run the import again; it adds only what is not there yet.");
   }

@@ -1,12 +1,3 @@
-/**
- * The name of a collection as it is stored, or undefined if it cannot be one. Empty means "in no collection".
- * A link can be in one. A collection exists as long as a link is in it.
- */
-export function parseCollection(input: string): string | undefined {
-  const name = input.trim();
-  return name.length <= 50 && !/\p{Cc}/u.test(name) ? name : undefined;
-}
-
 export async function listCollections(db: D1Database): Promise<string[]> {
   const { results } = await db.prepare("SELECT DISTINCT name FROM collections ORDER BY name").all<{ name: string }>();
   return results.map((row) => row.name);

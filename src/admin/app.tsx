@@ -7,7 +7,8 @@ import { addSource, countDays, listSources, readStatistics, removeSource } from 
 import { parseSource } from "../clicks/visitor.ts";
 import type { Config } from "../config.ts";
 import { type DestinationProblem, parseDestination } from "../links/destination.ts";
-import { getCollection, listCollections, parseCollection, setCollection } from "../links/collections.ts";
+import { parseCollection } from "../links/collection-name.ts";
+import { getCollection, listCollections, setCollection } from "../links/collections.ts";
 import { ID } from "../links/id.ts";
 import { type NameProblem, RANDOM_LENGTH, looksRandom, parseName, randomName } from "../links/name.ts";
 import {
