@@ -354,7 +354,7 @@ test("pointing at log out does not log out, and long statistics are not loaded e
     await page.waitForTimeout(1000);
     await logOut.hover();
     await page.waitForTimeout(1000);
-    await page.getByRole("link", { name: "Sources" }).hover();
+    await page.getByRole("link", { name: "Sources", exact: true }).hover();
     await expect.poll(() => loaded.join()).toContain("/sources");
     expect(loaded.join()).not.toContain("/cdn-cgi/access/logout");
     // Each of these would read all clicks of the link again, and a day has a limit for that.
