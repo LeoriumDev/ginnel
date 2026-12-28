@@ -735,7 +735,8 @@ describe("pages", () => {
       // Days that do not exist are ignored, as the range is in an address that was typed by hand.
       expect(await shown("from=2026-02-30&to=&range=7")).toBe(10000);
       // Without a limit, the program would have to draw millions of days.
-      expect(await shown("from=0001-01-01&to=9999-12-31")).toBe(11111);
+      const longest = await statistics(link.id, "from=0001-01-01&to=9999-12-31");
+      expect([total(longest), longest.split('class="place"').length - 1]).toEqual([11111, 121]);
       expect(await shown("from=9999-01-01&to=9999-12-31")).toBe(10000);
       const page = await statistics(link.id, "from=2026-11-02&to=2026-11-05");
       expect(page).toContain('name="from" value="2026-11-02"');
