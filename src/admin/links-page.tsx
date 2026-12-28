@@ -1,5 +1,5 @@
 import type { FC } from "hono/jsx";
-import { type Link, PAGE_SIZE, type Search } from "../links/store.ts";
+import { type Link, type ListedLink, PAGE_SIZE, type Search } from "../links/store.ts";
 import { LONGEST_URL, type State } from "../links/values.ts";
 import { formatDate, formatNumber } from "./format.ts";
 import { CopyButton, Bars, type Message, Name, Page } from "./layout.tsx";
@@ -34,6 +34,7 @@ function searchAddress(search: Search, change: Partial<Search>): string {
   const query = new URLSearchParams();
   if (next.text !== "") query.set("text", next.text);
   if (next.state !== "active") query.set("state", next.state);
+  if (next.collection !== "") query.set("collection", next.collection);
   if (next.sort !== "newest") query.set("sort", next.sort);
   if (next.page !== 1) query.set("page", String(next.page));
   return query.size === 0 ? "/" : `/?${query.toString()}`;
@@ -49,7 +50,9 @@ export const LinksPage: FC<{
   timeZone: string;
   now: Date;
   search: Search;
-  links: Link[];
+  links: ListedLink[];
+  /** The names of all collections. */
+  collections: string[];
   total: number;
   counts: Record<State, number>;
   /** Clicks per day of the last week, the oldest first. */
@@ -128,6 +131,21 @@ export const LinksPage: FC<{
             <span class="hidden">Search</span>
             <input type="search" name="text" value={search.text} maxlength={LONGEST_URL} placeholder="Search" />
           </label>
+          {(props.collections.length > 0 || search.collection !== "") && (
+            <label>
+              <span class="hidden">Collection</span>
+              <select name="collection" data-submit>
+                <option value="">All collections</option>
+                {[...new Set([...props.collections, ...(search.collection === "" ? [] : [search.collection])])].map(
+                  (name) => (
+                    <option value={name} selected={name === search.collection}>
+                      {name}
+                    </option>
+                  ),
+                )}
+              </select>
+            </label>
+          )}
           <label>
             <span class="hidden">Sort by</span>
             <select name="sort" data-submit>
@@ -151,13 +169,13 @@ export const LinksPage: FC<{
 
       {props.links.length === 0 ? (
         <div class="empty raised">
-          {empty && search.text === "" ? (
+          {empty && search.text === "" && search.collection === "" ? (
             <>
               <h2>No links yet</h2>
               <p>A short link leads to a long address, and you can change where it leads at any time.</p>
               {!props.formOpen && <NewLinkButton />}
             </>
-          ) : search.text === "" ? (
+          ) : search.text === "" && search.collection === "" ? (
             <h2>No {STATE_LABEL[search.state].toLowerCase()} links</h2>
           ) : (
             <>
@@ -212,6 +230,7 @@ export const LinksPage: FC<{
                       </span>
                     </td>
                     <td class="remark">
+                      {link.collection !== null && <span class="badge">{link.collection}</span>}
                       <span class="cut" title={link.note}>
                         {link.note}
                       </span>
@@ -239,6 +258,7 @@ export const LinksPage: FC<{
                   .map((action) => (
                     <option value={action}>{ACTIONS[action].label}</option>
                   ))}
+                <option value="collect">Put into a collection</option>
               </select>
               <button type="submit">Continue</button>
             </div>
@@ -306,3 +326,50 @@ export const BulkPage: FC<{ email: string; action: Action; links: { link: Link; 
     </Page>
   );
 };
+
+/** Asks which collection the selected links should be in. */
+export const CollectPage: FC<{
+  email: string;
+  message?: Message | undefined;
+  links: Link[];
+  collections: string[];
+  name: string;
+}> = (props) => (
+  <Page title="Collection" section="links" email={props.email} message={props.message}>
+    <div class="raised narrow">
+      <h1>Put {props.links.length === 1 ? "1 link" : `${formatNumber(props.links.length)} links`} into a collection</h1>
+      <ul class="chosen">
+        {props.links.slice(0, EXAMPLES).map((link) => (
+          <li>
+            <Name name={link.name} state={link.state} />
+          </li>
+        ))}
+      </ul>
+      {props.links.length > EXAMPLES && <p>and {formatNumber(props.links.length - EXAMPLES)} more</p>}
+      <form method="post" action="/bulk/collect" class="stack">
+        {props.links.map((link) => (
+          <input type="hidden" name="link" value={link.id} />
+        ))}
+        <CollectionField name={props.name} collections={props.collections} />
+        <div class="row">
+          <button type="submit">Save collection</button>
+          <a class="button secondary" href="/">
+            Cancel
+          </a>
+        </div>
+      </form>
+    </div>
+  </Page>
+);
+
+export const CollectionField: FC<{ name: string; collections: string[] }> = ({ name, collections }) => (
+  <label>
+    Collection <small>choose one or type a new name; leave empty for none</small>
+    <input name="collection" value={name} list="collections" autocomplete="off" />
+    <datalist id="collections">
+      {collections.map((one) => (
+        <option value={one}>{one}</option>
+      ))}
+    </datalist>
+  </label>
+);

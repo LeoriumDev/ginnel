@@ -81,6 +81,8 @@ export async function readBackup(target: Target): Promise<Backup> {
     // Settings and counts can be a moment older than the links.
     // Clicks are read before changes, so every counted link is already part of the changes.
     clicks: await readTable(target, "clicks"),
+    // Before the changes as well, for the same reason.
+    collections: await readTable(target, "collections"),
     changes: await readChanges(target),
     sources: (await readTable(target, "sources")).map((row) => row["name"]),
   });

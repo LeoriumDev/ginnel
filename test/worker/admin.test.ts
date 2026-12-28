@@ -680,6 +680,40 @@ describe("pages", () => {
     expect((await open(new URL(address).pathname)).status).toBe(302);
   });
 
+  test("links can be put into a collection, one or many, and taken out again", async () => {
+    const [one, two, three] = [await create("one"), await create("two"), await create("three")];
+    const saved = await adminPost(`/links/${one.id}/collection`, { collection: "  Summer & sun " });
+    expect([saved.status, saved.headers.get("location")]).toEqual([
+      303,
+      `/links/${one.id}?done=collection&change=${one.change_id}`,
+    ]);
+    const page = await (await adminGet(`/links/${one.id}?done=collection&change=${one.change_id}`)).text();
+    expect(page).toContain("Collection saved.");
+    expect(page).toContain('name="collection" value="Summer &amp; sun"');
+
+    const chosen: [string, string][] = [one, two].map((link) => ["link", `${link.id} ${link.change_id}`]);
+    const ask = await (await adminPost("/bulk", [["action", "collect"], ...chosen])).text();
+    expect(ask).toContain("Put 2 links into a collection");
+    const move = (name: string, links = [one, two]) =>
+      adminPost("/bulk/collect", [["collection", name], ...links.map((link): [string, string] => ["link", link.id])]);
+    expect((await move("Winter")).headers.get("location")).toBe("/?collection=Winter&done=collection");
+    const names = async (query: string) =>
+      [...(await (await adminGet(`/?sort=name&${query}`)).text()).matchAll(/aria-label="Select ([a-z]+)"/g)].map(
+        (match) => match[1],
+      );
+    expect(await names("collection=Winter")).toEqual(["one", "two"]);
+    expect(await names("collection=Winter&text=two")).toEqual(["two"]);
+    expect(await names("collection=Summer")).toEqual([]);
+    expect(await names("")).toEqual(["one", "three", "two"]);
+
+    // The link itself did not change, so a form that is open in another tab can still be saved.
+    expect(await row(one.id)).toEqual(one);
+    const long = await move("x".repeat(51), [three]);
+    expect([long.status, (await long.text()).includes("x".repeat(51))]).toEqual([400, true]);
+    await move("");
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM collections").first("n")).toBe(0);
+  });
+
   test("the best day has a year if it was not this year", async () => {
     const link = await create("arch");
     const add = "INSERT INTO clicks VALUES (?1, ?2, 'arch', 'link', 'person', '', 'TW', 'phone', ?3)";

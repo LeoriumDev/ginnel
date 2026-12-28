@@ -15,7 +15,7 @@ export const FOR_LINKS = [
   "trigger names_keep_update",
   "trigger names_keep_delete",
 ];
-const FOR_STATISTICS = ["table sources", "table clicks", "table requests"];
+const FOR_STATISTICS = ["table sources", "table clicks", "table requests", "table collections"];
 
 const present = (parts: readonly string[]): string =>
   `(SELECT count(*) FROM sqlite_master

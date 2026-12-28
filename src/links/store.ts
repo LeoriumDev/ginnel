@@ -126,9 +126,15 @@ export const SORTS = {
 } as const;
 type Sort = keyof typeof SORTS;
 
+export interface ListedLink extends Link {
+  collection: string | null;
+}
+
 export interface Search {
   text: string;
   state: State;
+  /** Only links of this collection, or of all if empty. */
+  collection: string;
   sort: Sort;
   page: number;
 }
@@ -140,18 +146,22 @@ export async function searchLinks(
   db: D1Database,
   search: Search,
   linkHost: string,
-): Promise<{ links: Link[]; total: number; counts: Record<State, number> }> {
+): Promise<{ links: ListedLink[]; total: number; counts: Record<State, number> }> {
   // An old name finds its link as well. SQLite only lowers a to z, so notes are also compared as typed.
   const matches = `
-    (?1 = '' OR instr(lower(url), ?1) OR instr(lower(url), ?4) OR instr(lower(url), ?5)
+    (?6 = '' OR EXISTS (SELECT 1 FROM collections WHERE link_id = links.id AND name = ?6))
+    AND (?1 = '' OR instr(lower(url), ?1) OR instr(lower(url), ?4) OR instr(lower(url), ?5)
       OR instr(lower(note), ?1) OR instr(note, ?2)
       OR EXISTS (SELECT 1 FROM names WHERE link_id = links.id AND instr(names.name, ?3)))`;
   const typed = search.text.trim();
   const { name, path, host } = spellings(typed, linkHost);
-  const wanted = [typed.toLowerCase(), typed, name, path, host];
+  const wanted = [typed.toLowerCase(), typed, name, path, host, search.collection];
   const [links, counts] = await db.batch([
     db
-      .prepare(`SELECT * FROM links WHERE state = ?6 AND ${matches} ORDER BY ${SORTS[search.sort]} LIMIT ?7 OFFSET ?8`)
+      .prepare(
+        `SELECT *, (SELECT name FROM collections WHERE link_id = links.id) AS collection
+         FROM links WHERE state = ?7 AND ${matches} ORDER BY ${SORTS[search.sort]} LIMIT ?8 OFFSET ?9`,
+      )
       .bind(...wanted, search.state, PAGE_SIZE, (search.page - 1) * PAGE_SIZE),
     // GROUP BY would sort all links first and read each one twice, which counts towards D1's daily limit.
     db
@@ -162,5 +172,5 @@ export async function searchLinks(
       .bind(...wanted),
   ]);
   const [all] = (counts?.results ?? []) as [Record<State, number>];
-  return { links: (links?.results ?? []) as unknown as Link[], total: all[search.state], counts: all };
+  return { links: (links?.results ?? []) as unknown as ListedLink[], total: all[search.state], counts: all };
 }

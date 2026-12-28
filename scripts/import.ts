@@ -63,7 +63,7 @@ await main(async () => {
     changed_by: by,
     changed_at: now,
   }));
-  checkRows(rowsWritten({ changes, clicks: [], sources: [] }), target, paid);
+  checkRows(rowsWritten({ changes, clicks: [], sources: [], collections: [] }), target, paid);
   if (!local) console.log("Cloudflare can stop answering your links for a moment while it saves them.");
   if (!yes && !/^y(?:es)?$/i.test(await tools.ask(`Add ${good.length} links? (yes/no)`))) {
     return console.log("Nothing was changed.");

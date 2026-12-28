@@ -6,6 +6,7 @@ The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). [COMP
 
 ### Added
 
+- Links can be put into collections, one at a time or many at once, and the list can show one collection
 - `npm run setup` guides through the whole installation, can be stopped at any time, and notices a login page that is set up wrongly. On a finished installation it still only updates the tables
 - `npm run setup -- --check` looks at a finished installation and changes nothing
 - `npm run import -- <file>` adds links from a CSV or JSON file of another tool. It shows what it would add and names every line that cannot be added, before it saves anything

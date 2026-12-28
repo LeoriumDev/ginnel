@@ -39,6 +39,8 @@ const Click = z.strictObject({
   count: z.int().min(1),
 });
 
+const Collection = z.strictObject({ link_id: z.string().regex(ID), name: z.string().min(1).max(50) });
+
 /** "links" and "names" are missing on purpose: the database rebuilds both from the changes. */
 export const Backup = z.strictObject({
   format: z.literal("ginnel-backup"),
@@ -47,6 +49,8 @@ export const Backup = z.strictObject({
   settings: z.record(z.string(), z.string()),
   sources: z.array(z.string()),
   changes: z.array(Change),
+  // Missing in files from 0.1.
+  collections: z.array(Collection).default([]),
   clicks: z.array(Click),
 });
 export type Backup = z.infer<typeof Backup>;
@@ -55,6 +59,7 @@ export type Backup = z.infer<typeof Backup>;
 export const TABLES = {
   sources: { columns: ["name"], order: "name" },
   changes: { columns: Object.keys(Change.shape), order: "link_id, version" },
+  collections: { columns: Object.keys(Collection.shape), order: "link_id" },
   clicks: { columns: Object.keys(Click.shape), order: "link_id, day, name, via, kind, source, country, device" },
 } as const;
 
@@ -89,6 +94,7 @@ export function toSql(backup: Backup): string {
       "changes",
       backup.changes.toSorted((a, b) => a.version - b.version),
     ),
+    ...insert("collections", backup.collections),
     ...insert("clicks", backup.clicks),
   ];
   return lines.join("\n") + "\n";
@@ -97,7 +103,10 @@ export function toSql(backup: Backup): string {
 /** Writes new links as SQL. The triggers refuse every name that another link has or had. */
 export const newLinksToSql = (changes: Backup["changes"]): string => insert("changes", changes).join("\n") + "\n";
 
-function insert(table: "changes" | "clicks", rows: readonly Record<string, string | number | null>[]): string[] {
+function insert(
+  table: "changes" | "clicks" | "collections",
+  rows: readonly Record<string, string | number | null>[],
+): string[] {
   const { columns } = TABLES[table];
   return rows.map(
     (row) =>
@@ -115,8 +124,8 @@ function quote(value: string | number | null): string {
 }
 
 /** About how many rows a restore writes. Each change also updates the link, its name and their indexes. */
-export function rowsWritten(backup: Pick<Backup, "changes" | "clicks" | "sources">): number {
-  return backup.changes.length * 8 + backup.clicks.length + backup.sources.length;
+export function rowsWritten(backup: Pick<Backup, "changes" | "clicks" | "sources" | "collections">): number {
+  return backup.changes.length * 8 + backup.clicks.length + backup.sources.length + backup.collections.length;
 }
 
 export interface Difference {

@@ -33,6 +33,7 @@ function sample(notes: string[], renamed = false): Backup {
     settings: { statistics: "off", time_zone: "Asia/Taipei", random_length: "8", plan: "paid" },
     sources: ["discord", "youtube"],
     changes: notes.flatMap((note, index) => [change(index + 1, 1, note), change(index + 1, 2, "")]),
+    collections: [{ link_id: id(1), name: "Summer; 夏" }],
     clicks: notes.map((_, index) => ({
       link_id: id(index + 1),
       day: "2026-12-24",
@@ -128,6 +129,12 @@ test("a damaged or foreign file is refused before anything is written", () => {
   ]) {
     expect(Backup.safeParse(bad).success).toBe(false);
   }
+});
+
+test("a backup from before collections can still be read", () => {
+  const { collections, ...old } = sample(["a"]);
+  expect(collections).toHaveLength(1);
+  expect(Backup.parse(old).collections).toEqual([]);
 });
 
 test("the comparison names missing, changed and new links", () => {

@@ -6,7 +6,7 @@ import type { Change, Link } from "../links/store.ts";
 import type { Settings } from "../settings.ts";
 import { flag, formatCountry, formatDate, formatMoment, formatNumber, scaleTop, toBars } from "./format.ts";
 import { CopyButton, type Message, Page } from "./layout.tsx";
-import { STATE_LABEL } from "./links-page.tsx";
+import { CollectionField, STATE_LABEL } from "./links-page.tsx";
 
 export const RANGES = { "7": "7 days", "28": "28 days", "90": "90 days", all: "All time" } as const;
 export type Range = keyof typeof RANGES;
@@ -30,6 +30,9 @@ export const LinkPage: FC<{
   changeId: () => string;
   history: { changes: Change[]; names: string[] };
   sources: string[];
+  collection: string;
+  /** The names of all collections. */
+  collections: string[];
   settings: Settings;
   range: Range;
   statistics: Statistics;
@@ -175,6 +178,12 @@ export const LinkPage: FC<{
                 </span>
               </label>
               <button type="submit">Save changes</button>
+            </form>
+            <form method="post" action={`/links/${link.id}/collection`} class="stack">
+              <CollectionField name={props.collection} collections={props.collections} />
+              <button type="submit" class="secondary">
+                Save collection
+              </button>
             </form>
             <div class="row states">
               {link.state === "active" ? (

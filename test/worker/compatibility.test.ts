@@ -62,7 +62,9 @@ test.each(Object.entries(RELEASES))("a database of %s can be updated and then ro
   expect(await answers()).toEqual(addresses);
   expect((await open("/_/health")).status).toBe(200);
   // After a rollback the old program works with the new database.
+  await env.DB.prepare("INSERT INTO collections SELECT id, 'Summer' FROM links WHERE name = 'arch'").run();
   await env.DB.prepare(old.edit).run();
+  expect(await env.DB.prepare("SELECT name FROM collections").first("name")).toBe("Summer");
   expect((await open("/arch")).headers.get("location")).toBe("https://example.com/edited");
 });
 

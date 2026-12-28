@@ -7,6 +7,7 @@ import { addSource, countDays, listSources, readStatistics, removeSource } from 
 import { parseSource } from "../clicks/visitor.ts";
 import type { Config } from "../config.ts";
 import { type DestinationProblem, parseDestination } from "../links/destination.ts";
+import { getCollection, listCollections, parseCollection, setCollection } from "../links/collections.ts";
 import { ID } from "../links/id.ts";
 import { type NameProblem, RANDOM_LENGTH, looksRandom, parseName, randomName } from "../links/name.ts";
 import {
@@ -28,7 +29,7 @@ import { SETTING_KEYS, type SettingValues, type Settings, readSettings, saveSett
 import { requestsToday } from "../usage.ts";
 import type { Message } from "./layout.tsx";
 import { type EditInput, LinkPage, RANGES, fileName } from "./link-page.tsx";
-import { ACTIONS, BulkPage, LinksPage, type NewLinkInput } from "./links-page.tsx";
+import { ACTIONS, BulkPage, CollectPage, LinksPage, type NewLinkInput } from "./links-page.tsx";
 import { ProblemPage, SettingsPage, SourcesPage, usageMessage } from "./other-pages.tsx";
 
 interface AdminContext {
@@ -58,6 +59,7 @@ const DONE: Record<string, string> = {
   bulk: "Done.",
   settings: "Settings saved.",
   merged: "Settings saved. Some others were changed elsewhere since; the page shows the current values.",
+  collection: "Collection saved.",
   added: "Source added.",
   removed: "Source removed. Its old numbers stay.",
 };
@@ -136,6 +138,7 @@ admin.use(async (c, next) => {
 const SearchQuery = z.object({
   text: text(LONGEST_URL).catch(""),
   state: z.enum(["active", "deleted", "blocked"]).catch("active"),
+  collection: text(50).catch(""),
   sort: z.enum(Object.keys(SORTS) as [keyof typeof SORTS]).catch("newest"),
   page: z.coerce.number().int().min(1).max(100_000).catch(1),
 });
@@ -146,10 +149,11 @@ async function linksPage(
 ) {
   const { db, now, config, newId } = c.env;
   let search: Search = SearchQuery.parse(c.req.query());
-  let [{ links, total, counts }, settings, requests] = await Promise.all([
+  let [{ links, total, counts }, settings, requests, collections] = await Promise.all([
     searchLinks(db, search, config.LINK_HOST),
     readSettings(db),
     requestsToday(db, now()),
+    listCollections(db),
   ]);
   if (links.length === 0 && total > 0) {
     // The address names a page after the last one, for example because links on it were deleted.
@@ -174,6 +178,7 @@ async function linksPage(
       now={now()}
       search={search}
       links={links}
+      collections={collections}
       total={total}
       counts={counts}
       clicks={clicks}
@@ -191,11 +196,14 @@ function done(c: Context<Env>): Message | undefined {
 admin.get("/", (c) => linksPage(c));
 
 // These addresses only take forms. After a login that ended, Cloudflare Access leads back to them without the form.
-for (const address of ["/links", "/bulk", "/bulk/confirm"]) admin.get(address, (c) => c.redirect("/", 303));
-admin.get("/links/:id/state", async (c) => {
-  const link = await wantedLink(c);
-  return link ? c.redirect(`/links/${link.id}`, 303) : c.notFound();
-});
+for (const address of ["/links", "/bulk", "/bulk/confirm", "/bulk/collect"])
+  admin.get(address, (c) => c.redirect("/", 303));
+for (const form of ["state", "collection"]) {
+  admin.get(`/links/:id/${form}`, async (c) => {
+    const link = await wantedLink(c);
+    return link ? c.redirect(`/links/${link.id}`, 303) : c.notFound();
+  });
+}
 
 const NewLink = z.object({ link_id: id, change_id: id, url: z.string(), name: z.string(), note });
 
@@ -265,7 +273,13 @@ async function linkPage(
 ) {
   const { db, config, now, newId } = c.env;
   const { range } = LinkQuery.parse(c.req.query());
-  const [history, sources, settings] = await Promise.all([getHistory(db, known.id), listSources(db), readSettings(db)]);
+  const [history, sources, settings, collection, collections] = await Promise.all([
+    getHistory(db, known.id),
+    listSources(db),
+    readSettings(db),
+    getCollection(db, known.id),
+    listCollections(db),
+  ]);
   // The link can have changed since it was first read. The page must not mix two moments.
   const link = history.link ?? known;
   const today = dayIn(settings.timeZone, now());
@@ -292,6 +306,8 @@ async function linkPage(
       changeId={newId}
       history={history}
       sources={sources}
+      collection={collection}
+      collections={collections}
       settings={settings}
       range={range}
       statistics={statistics}
@@ -417,6 +433,47 @@ admin.post("/links/:id/state", async (c) => {
   );
 });
 
+const COLLECTION_PROBLEM: Message = {
+  kind: "problem",
+  text: "The name of a collection can have at most 50 characters.",
+};
+
+admin.post("/links/:id/collection", async (c) => {
+  const [link, form] = [await wantedLink(c), z.object({ collection: z.string() }).safeParse(await c.req.parseBody())];
+  if (!link) return c.notFound();
+  if (!form.success) return badForm(c);
+  const name = parseCollection(form.data.collection);
+  if (name === undefined) return linkPage(c, link, { message: COLLECTION_PROBLEM, status: 400 });
+  await setCollection(c.env.db, [link.id], name);
+  return c.redirect(savedAddress(link.id, "collection", link.change_id), 303);
+});
+
+const Collect = z.object({ collection: z.string(), link: z.array(id).min(1).max(50) });
+
+admin.post("/bulk/collect", async (c) => {
+  const { db } = c.env;
+  const body = await c.req.parseBody({ all: true });
+  const form = Collect.safeParse({ collection: body["collection"], link: [body["link"] ?? []].flat() });
+  if (!form.success) return badForm(c);
+  const name = parseCollection(form.data.collection);
+  if (name === undefined) {
+    const [links, collections] = [await getLinks(db, form.data.link), await listCollections(db)];
+    const typed = form.data.collection;
+    return c.html(
+      <CollectPage
+        email={c.var.email}
+        message={COLLECTION_PROBLEM}
+        links={links}
+        name={typed}
+        collections={collections}
+      />,
+      400,
+    );
+  }
+  await setCollection(db, form.data.link, name);
+  return c.redirect(`/?${new URLSearchParams({ collection: name, done: "collection" }).toString()}`, 303);
+});
+
 async function savedMessage(c: Context<Env>, link: Link): Promise<Message | undefined> {
   const change = c.req.query("change");
   if (change === link.change_id) return done(c);
@@ -460,7 +517,7 @@ const ids = <T extends [typeof id, ...(typeof id)[]]>(shape: T) =>
     .string()
     .transform((value) => value.split(" "))
     .pipe(z.tuple(shape));
-const Bulk = z.object({ action: actionName, link: z.array(ids([id, id])).max(50) });
+const Bulk = z.object({ action: actionName.or(z.literal("collect")), link: z.array(ids([id, id])).max(50) });
 const CHANGED_MEANWHILE: Message = {
   kind: "problem",
   text: "One of these links was changed or is gone, so nothing was changed just now. Check the list and select them again.",
@@ -479,8 +536,13 @@ admin.post("/bulk", async (c) => {
   if (found.length !== seen.size || found.some((link) => seen.get(link.id) !== link.change_id)) {
     return linksPage(c, { message: CHANGED_MEANWHILE, status: 409 });
   }
-  const links = found.filter((link) => link.state !== ACTIONS[action].state);
-  if (links.length === 0)
+  if (action === "collect" && found.length > 0) {
+    const [first] = found;
+    const [name, collections] = [await getCollection(c.env.db, first!.id), await listCollections(c.env.db)];
+    return c.html(<CollectPage email={c.var.email} links={found} name={name} collections={collections} />);
+  }
+  const links = action === "collect" ? [] : found.filter((link) => link.state !== ACTIONS[action].state);
+  if (action === "collect" || links.length === 0)
     return linksPage(c, { message: { kind: "problem", text: "Select at least one link first." }, status: 400 });
   return c.html(
     <BulkPage email={c.var.email} action={action} links={links.map((link) => ({ link, changeId: c.env.newId() }))} />,

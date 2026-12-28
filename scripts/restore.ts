@@ -20,6 +20,7 @@ function sorted(backup: Backup) {
     sources: lines(backup.sources),
     changes: lines(backup.changes),
     clicks: lines(backup.clicks),
+    collections: lines(backup.collections),
   };
 }
 

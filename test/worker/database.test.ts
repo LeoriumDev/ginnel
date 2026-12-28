@@ -202,6 +202,7 @@ test("a restore writes about as many rows as was announced, never clearly more",
     created_at: "2026-12-24T00:00:00.000Z",
     settings: {},
     sources: ["discord"],
+    collections: [],
     changes,
     clicks: changes.map(({ link_id, name }) => Object.assign({ link_id, name, day: "2026-12-24" }, click)),
   };
