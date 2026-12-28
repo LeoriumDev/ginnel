@@ -1,0 +1,345 @@
+import { copyFile, cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { setup } from "../../scripts/guide.ts";
+import type { Tools } from "../../scripts/tools.ts";
+import { update } from "../../scripts/updating.ts";
+
+const TAG = "a".repeat(64);
+const home = process.cwd();
+let folder: string;
+
+beforeEach(async () => {
+  folder = await mkdtemp(join(tmpdir(), "ginnel-setup-"));
+  await copyFile("wrangler.example.jsonc", join(folder, "wrangler.example.jsonc"));
+  await cp("migrations", join(folder, "migrations"), { recursive: true });
+  process.chdir(folder);
+});
+afterEach(async () => {
+  process.chdir(home);
+  await rm(folder, { recursive: true });
+});
+
+/** Stands in for Cloudflare, npm, Git and the person. It keeps what was done, and can stop at any step. */
+class World {
+  databases = [{ name: "other", uuid: "11111111-1111-4111-8111-111111111111" }];
+  versions: string[] = [];
+  done: string[] = [];
+  said: string[] = [];
+  secrets = "[]";
+  tables = { schema: "1", links: 10 };
+  tag = TAG;
+  health = '{"ok":true}';
+  linkNeedsLogin = false;
+  answers: Record<string, string> = {
+    "address for your links": "https://Go.Example.net/",
+    "address for your admin page": "admin.example.net",
+    "Who may use": "Me@Example.net, you@example.net",
+    "Region of": "weur",
+    "Use it?": "yes",
+    "team name": "team.cloudflareaccess.com",
+    "(AUD) Tag": TAG,
+    "now? (yes/no)": "yes",
+    "list of links?": "yes",
+  };
+  steps = 0;
+  /** The step to stop at, and whether its effect still happens. */
+  stop: { at: number; after: boolean } | undefined;
+  fail: string | undefined;
+
+  private step<T>(name: string, effect: () => T): T {
+    const now = ++this.steps === this.stop?.at;
+    if (now && !this.stop?.after) throw new Error(`stopped before: ${name}`);
+    if (this.fail !== undefined && name.startsWith(this.fail)) throw new Error(`failed: ${name}`);
+    const result = effect();
+    if (now) throw new Error(`stopped after: ${name}`);
+    return result;
+  }
+
+  private act(command: string): string {
+    if (command.startsWith("wrangler d1 list")) return JSON.stringify(this.databases);
+    if (command.startsWith("wrangler d1 create"))
+      this.databases.push({ name: command.split(" ")[3]!, uuid: "22222222-2222-4222-8222-222222222222" });
+    if (command.startsWith("wrangler d1 execute")) return JSON.stringify([{ results: [this.tables] }]);
+    if (command === "wrangler secret list") return this.secrets;
+    if (command === "wrangler deploy") this.versions.push(`version-${this.versions.length + 1}`);
+    if (command.startsWith("wrangler deployments")) {
+      if (this.versions.length === 0) throw new Error("This Worker does not exist. [code: 10007]");
+      return JSON.stringify(this.versions.map((version_id) => ({ versions: [{ version_id }] })));
+    }
+    return "";
+  }
+
+  tools: Tools = {
+    terminal: true,
+    run: async (program, args) => {
+      const command = [program, ...args].join(" ");
+      return this.step(command, () => {
+        this.done.push(command);
+        return this.act(command);
+      });
+    },
+    ask: async (question) =>
+      this.step(question, () => {
+        const key = Object.keys(this.answers).find((part) => question.includes(part));
+        if (key === undefined) throw new Error(`No answer for: ${question}`);
+        return this.answers[key]!;
+      }),
+    say: (text) => this.said.push(text),
+    wait: async () => undefined,
+    fetch: async (address) =>
+      this.step(address, () => {
+        const login = Response.json(null, {
+          status: 302,
+          headers: { location: `https://team.cloudflareaccess.com/cdn-cgi/access/login/x?kid=${this.tag}` },
+        });
+        const url = new URL(address);
+        if (url.hostname.endsWith(".cloudflareaccess.com"))
+          return new Response("{}", { status: url.hostname.startsWith("team.") ? 200 : 404 });
+        if (this.versions.length === 0) throw new Error("no such address");
+        return url.hostname.startsWith("admin.") || this.linkNeedsLogin ? login : new Response(this.health);
+      }),
+  };
+
+  setup = (options: Partial<{ check: boolean; deploy: boolean; paid: boolean }> = {}) =>
+    setup(this.tools, { check: false, deploy: false, paid: false, ...options });
+  count = (command: string) => this.done.filter((one) => one.startsWith(command)).length;
+}
+
+const settings = () => readFile("wrangler.jsonc", "utf8");
+const change = async (old: string, value: string) =>
+  writeFile("wrangler.jsonc", (await settings()).replaceAll(old, value));
+
+async function finished(): Promise<World> {
+  const world = new World();
+  await world.setup();
+  world.done = [];
+  world.said = [];
+  return world;
+}
+
+describe("the setup", () => {
+  test("goes from nothing to a working installation, and keeps the comments of the settings file", async () => {
+    const world = new World();
+    await world.setup();
+    const expected = (await readFile("wrangler.example.jsonc", "utf8"))
+      .replaceAll("go.example.com", "go.example.net")
+      .replaceAll("admin.example.com", "admin.example.net")
+      .replace("you@example.com", "me@example.net, you@example.net")
+      .replace("00000000-0000-0000-0000-000000000000", "22222222-2222-4222-8222-222222222222")
+      .replace("your-team", "team")
+      .replace("0".repeat(64), TAG);
+    expect(await settings()).toBe(expected);
+    expect(world.done).toContain("wrangler d1 create ginnel --location weur");
+    // The tables come first, so the program never runs without them.
+    expect(world.done.indexOf("wrangler d1 migrations apply DB --remote")).toBeLessThan(
+      world.done.indexOf("wrangler deploy"),
+    );
+    expect(world.versions).toHaveLength(1);
+    expect(world.said.at(-1)).toContain("Ginnel is ready");
+  });
+
+  test("can be stopped at every step and started again", async () => {
+    const whole = new World();
+    await whole.setup();
+    const file = await settings();
+    expect(whole.steps).toBeGreaterThan(15);
+    for (let at = 1; at <= whole.steps; at++) {
+      for (const after of [false, true]) {
+        await rm("wrangler.jsonc", { force: true });
+        const world = new World();
+        world.stop = { at, after };
+        // Some steps can fail without an end, such as a visit that is repeated.
+        await world.setup().catch(() => undefined);
+        world.stop = undefined;
+        await world.setup();
+        const step = `step ${at}, ${after ? "after" : "before"} it`;
+        expect(await settings(), step).toBe(file);
+        expect(world.databases, step).toHaveLength(2);
+        expect(world.versions, step).toHaveLength(1);
+      }
+    }
+  });
+
+  test("on a finished installation, only updates the tables", async () => {
+    const world = await finished();
+    const file = await settings();
+    world.answers = {};
+    await world.setup();
+    expect(world.done.filter((command) => !/whoami|list/.test(command))).toEqual([
+      "wrangler d1 migrations apply DB --remote",
+    ]);
+    expect(world.versions).toHaveLength(1);
+    expect(await settings()).toBe(file);
+  });
+
+  test("a check changes nothing", async () => {
+    const world = new World();
+    await expect(world.setup({ check: true })).rejects.toThrow("wrangler.jsonc is missing");
+    await expect(settings()).rejects.toThrow("ENOENT");
+    const done = await finished();
+    await done.setup({ check: true });
+    expect(done.done.filter((command) => !/whoami|list/.test(command))).toEqual([]);
+    done.linkNeedsLogin = true;
+    await expect(done.setup({ check: true })).rejects.toThrow("go.example.net asks visitors to log in");
+    done.linkNeedsLogin = false;
+    done.health = '{"ok":false}';
+    await expect(done.setup({ check: true })).rejects.toThrow('does not say {"ok":true}');
+  });
+
+  test("corrects the tag of another application, which would lock everyone out", async () => {
+    const world = new World();
+    world.answers["(AUD) Tag"] = "b".repeat(64);
+    await world.setup();
+    expect(await settings()).toContain(TAG);
+    expect(await settings()).not.toContain("b".repeat(64));
+    expect(world.versions).toHaveLength(2);
+
+    world.tag = "c".repeat(64);
+    await expect(world.setup({ check: true })).rejects.toThrow("ACCESS_AUD belongs to another");
+    expect(await settings()).toContain(TAG);
+  });
+
+  test("never deploys without a terminal, because Wrangler would then take over an address in use", async () => {
+    const world = await finished();
+    world.tools.terminal = false;
+    await expect(world.setup({ deploy: true })).rejects.toThrow("needs a terminal");
+    expect(world.count("wrangler deploy ")).toBe(0);
+    expect(world.versions).toHaveLength(1);
+  });
+
+  test("asks before it uses a database that is already there, and before it opens the addresses", async () => {
+    const world = new World();
+    world.databases.push({ name: "ginnel", uuid: "33333333-3333-4333-8333-333333333333" });
+    world.answers["Use it?"] = "no";
+    await expect(world.setup()).rejects.toThrow("another database_name");
+    world.answers["Use it?"] = "yes";
+    world.answers["now? (yes/no)"] = "no";
+    await world.setup();
+    expect(await settings()).toContain("33333333-3333-4333-8333-333333333333");
+    expect(world.count("wrangler d1 create")).toBe(0);
+    expect(world.versions).toEqual([]);
+  });
+
+  test("accepts owners that are kept as a secret, as 0.1 allowed", async () => {
+    const world = await finished();
+    await change('"OWNER_EMAILS": "me@example.net, you@example.net",', "");
+    world.secrets = '[{"name":"OWNER_EMAILS","type":"secret_text"}]';
+    await world.setup();
+    expect(world.said.join()).not.toContain("OWNER_EMAILS");
+    expect(await settings()).not.toContain('"OWNER_EMAILS"');
+    world.secrets = "[]";
+    await world.setup();
+    expect(world.said.join()).toContain("nobody can log in yet");
+  });
+
+  test.each([
+    ['"workers_dev": false', '"workers_dev": true', "must both be false"],
+    ['"preview_urls": false,', "", "must both be false"],
+    ['"pattern": "admin.example.net"', '"pattern": "old.example.net"', '"routes" does not have ADMIN_HOST'],
+    [TAG, "0".repeat(64), "ACCESS_AUD is still the example"],
+    ['"ACCESS_TEAM": "team"', '"ACCESS_TEAM": "https://team"', "only the first part"],
+  ])("refuses the setting %s → %s", async (old, value, problem) => {
+    const world = await finished();
+    await change(old, value);
+    await expect(world.setup({ check: true })).rejects.toThrow(problem);
+  });
+
+  test("asks again after an answer that cannot be right", async () => {
+    const world = new World();
+    const asked: string[] = [];
+    const wrong: Record<string, string[]> = {
+      "address for your links": ["", "go.example.com", "no-domain"],
+      "address for your admin page": ["go.example.net"],
+      "Region of": ["taiwan"],
+      "team name": ["nobody"],
+      "(AUD) Tag": ["short"],
+    };
+    const { ask } = world.tools;
+    world.tools.ask = async (question) => {
+      asked.push(question);
+      const key = Object.keys(wrong).find((part) => question.includes(part));
+      return wrong[key ?? ""]?.shift() ?? ask(question);
+    };
+    await world.setup();
+    expect(Object.values(wrong).flat()).toEqual([]);
+    expect(asked.filter((question) => question.includes("address for your links"))).toHaveLength(4);
+    expect(await settings()).toContain('"LINK_HOST": "go.example.net"');
+  });
+
+  test("a login that ended and any other error of Cloudflare stop it", async () => {
+    const world = await finished();
+    world.fail = "wrangler whoami";
+    await expect(world.setup()).rejects.toThrow("npx wrangler login");
+    // Not the same as "nothing was deployed yet", which would open the addresses.
+    world.fail = "wrangler deployments";
+    await expect(world.setup()).rejects.toThrow("failed: wrangler deployments");
+  });
+});
+
+describe("the update", () => {
+  const run = (world: World, options: Partial<{ installed: () => boolean; paid: boolean }> = {}) =>
+    update(world.tools, { installed: () => true, paid: false, ...options });
+
+  test("makes a backup before anything changes", async () => {
+    const world = await finished();
+    await run(world);
+    expect(world.done).toEqual([
+      "git status --porcelain",
+      "node scripts/backup.ts",
+      "wrangler deployments list --json",
+      "git pull --ff-only",
+      "npm ci",
+      "node scripts/setup.ts --deploy",
+    ]);
+    world.done = [];
+    world.fail = "node scripts/backup.ts";
+    await expect(run(world)).rejects.toThrow("failed");
+    expect(world.done).not.toContain("git pull --ff-only");
+  });
+
+  test("continues after an installation of the packages that was interrupted", async () => {
+    const world = await finished();
+    await run(world, { installed: () => false });
+    expect(world.done.slice(1, 3)).toEqual(["npm ci", "node scripts/backup.ts"]);
+  });
+
+  test("names the version that worked, also after a second try", async () => {
+    const world = await finished();
+    world.fail = "node scripts/setup.ts";
+    await expect(run(world)).rejects.toThrow("still use the old one");
+    for (const broken of ["version-2", "version-3"]) {
+      world.versions.push(broken);
+      await expect(run(world)).rejects.toThrow("npx wrangler rollback version-1\n");
+    }
+    world.fail = undefined;
+    await run(world);
+    world.fail = "node scripts/setup.ts";
+    world.versions.push("version-4");
+    await expect(run(world)).rejects.toThrow("still use the old one");
+  });
+
+  test("stops if Ginnel's own files were changed, or without a terminal", async () => {
+    const world = await finished();
+    const { run: original } = world.tools;
+    world.tools.run = async (program, args, show) =>
+      program === "git" && args[0] === "status" ? " M src/index.ts\n" : original(program, args, show);
+    await expect(run(world)).rejects.toThrow("own files");
+    world.tools.terminal = false;
+    await expect(run(world)).rejects.toThrow("terminal");
+    expect(world.done).toEqual([]);
+  });
+
+  test("does not use up the free plan's daily limit", async () => {
+    const world = await finished();
+    world.tables = { schema: "1", links: 30_000 };
+    await expect(world.setup({ deploy: true })).rejects.toThrow("npm run update -- --paid");
+    expect(world.count("wrangler d1 migrations")).toBe(0);
+    await world.setup({ deploy: true, paid: true });
+    expect(world.versions).toHaveLength(2);
+    world.tables.schema = "2";
+    await world.setup({ deploy: true });
+    expect(world.versions).toHaveLength(3);
+  });
+});

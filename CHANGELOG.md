@@ -4,6 +4,12 @@ The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). [COMP
 
 ## 0.2.0, not released yet
 
+### Added
+
+- `npm run setup` guides through the whole installation, can be stopped at any time, and notices a login page that is set up wrongly. On a finished installation it still only updates the tables
+- `npm run setup -- --check` looks at a finished installation and changes nothing
+- `npm run update` makes a backup, gets the newest version, and names the way back if something fails
+
 ### Changed
 
 - Opening the list of links reads far fewer database rows: with 2,000 links about 2,050 instead of 5,800. In return, creating a link writes 8 rows instead of 5
