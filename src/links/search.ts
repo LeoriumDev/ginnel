@@ -30,8 +30,8 @@ export function spellings(text: string, linkHost: string): Spellings {
 
 /** The name in "/docs/setup" or "https://go.example.com/docs/setup?tag=discord", as the pages show and copy it. */
 function nameIn(text: string, linkHost: string): string | undefined {
-  const address = text.replace(/^https?:\/\//, "").replace(/^([^/:]+):\d+(?=\/)/, "$1");
-  const path = address.startsWith(`${linkHost}/`) ? address.slice(linkHost.length) : text;
+  const url = text.startsWith("/") ? null : URL.parse(/^https?:\/\//.test(text) ? text : `https://${text}`);
+  const path = url?.hostname === linkHost ? url.pathname : text;
   if (!path.startsWith("/")) return undefined;
   const place = path.replace(/[?#].*$/s, "");
   // "/q" is no name, but the start of some. An empty text would be found in every name.

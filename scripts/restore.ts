@@ -23,7 +23,8 @@ function sorted(backup: Backup) {
 await main(async () => {
   const { files, paid, ...target } = readOptions();
   const backup = await readBackupFile(files[0]);
-  if ((await readBackup(target)).changes.length > 0) {
+  const before = await readBackup(target);
+  if (before.changes.length > 0) {
     throw new Error("This database already has links, so nothing was changed. Restore into a new, empty database.");
   }
   const rows = rowsWritten(backup);
@@ -44,7 +45,13 @@ await main(async () => {
   const restored = await readBackup(target);
   const wrong = await countMismatches(target);
   // An old file does not know newer settings, which then keep their default.
-  const expected = { ...backup, created_at: "", settings: { ...restored.settings, ...backup.settings } };
+  const expected = {
+    ...backup,
+    created_at: "",
+    settings: { ...restored.settings, ...backup.settings },
+    // Sources that were added before restoring stay.
+    sources: [...backup.sources, ...before.sources.filter((name) => !backup.sources.includes(name))],
+  };
   const same = isDeepStrictEqual(sorted({ ...restored, created_at: "" }), sorted(expected));
   if (wrong !== 0 || !(await hasAllRules(target)) || !same) {
     throw new Error("The restored data differs from the backup. Do not use this database.");

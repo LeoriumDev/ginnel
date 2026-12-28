@@ -15,6 +15,7 @@ The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). [COMP
 - `?tag=` counts correctly if a chat app added punctuation to the address, or if it is written in capital letters. An invisible character after a name no longer breaks the link
 - The page of a link could show a state that did not match its history, if another tab changed it at that moment
 - After a conflict, the page also repeats the choice about values after "?"
+- Restoring into a new database where a source was already added no longer says that the data differs
 - Restoring accepts a file whose changes are in another order, and reads far fewer rows for a link with many names
 - On small phones, the tabs fit with thousands of links
 

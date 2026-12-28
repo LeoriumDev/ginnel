@@ -240,12 +240,14 @@ describe("the commands", () => {
     }
   }, 180_000);
 
-  test("a file with its rows in another order restores as well", async () => {
+  test("a file with its rows in another order restores as well, also after a source was added", async () => {
     const [run2, folder] = [await project(), await mkdtemp(join(tmpdir(), "ginnel-files-"))];
+    folders.push(folder);
     const backup = JSON.parse(await readFile("test/compatibility/backup-0.1.json", "utf8")) as Backup;
     const path = join(folder, "reversed.json");
     const [changes, clicks] = [backup.changes.toReversed(), backup.clicks.toReversed()];
     await writeFile(path, JSON.stringify({ ...backup, changes, clicks }));
+    await run2("sql", "INSERT INTO sources (name) VALUES ('added-before')");
     expect(await run2("restore", path)).toContain("Restored and checked");
   }, 180_000);
 
