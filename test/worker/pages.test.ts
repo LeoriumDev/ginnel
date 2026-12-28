@@ -91,6 +91,25 @@ describe("a new link", () => {
     expect([other.status, other.message()]).toEqual([409, expect.stringContaining("already used")]);
     expect(await states()).toEqual({ bbbbbb: "active" });
   });
+
+  test("sent again after more edits than the page shows, it still does not make a second link", async () => {
+    const random = (byte: number) => ({ world: { randomBytes: (count: number) => new Uint8Array(count).fill(byte) } });
+    const page = await Page.open("/");
+    const values = { url: "https://example.com/book" };
+    const sent = page.fields("Create link", values);
+    await adminPost("/links", sent, random(8));
+    const link = await row(Object.fromEntries(sent)["link_id"]!);
+    for (let count = 0; count < 100; count++) await edit(await row(link.id), { note: `edit ${count}` });
+    const again = await page.press("Create link", values, random(9));
+    expect([again.status, again.message()]).toEqual([200, expect.stringContaining("This change was saved")]);
+    // The same holds for an old edit that is sent again.
+    const old = await Page.open(`/links/${link.id}`);
+    const edited = old.fields("Save changes", { note: "old" });
+    await adminPost(`/links/${link.id}`, edited);
+    for (let count = 0; count < 100; count++) await edit(await row(link.id), { note: `later ${count}` });
+    expect((await old.press("Save changes", { note: "old" })).message()).toContain("This change was saved");
+    expect(await states()).toEqual({ bbbbbb: "active" });
+  });
 });
 
 describe("the page of one link", () => {
@@ -101,9 +120,13 @@ describe("the page of one link", () => {
     const mine = { name: "mine", url: "https://example.com/mine", note: "my note" };
     const refused = await old.press("Save changes", { ...mine, pass_all: true });
     expect(refused.message()).toContain(
-      "Your version was: mine https://example.com/mine my note Pass on every value visitors add after “?”",
+      "Your version was: mine https://example.com/mine my note Pass on every value visitors add after “?”: yes",
     );
-    expect((await old.press("Save changes", mine)).message()).not.toContain("Pass on every value");
+    // The box now shows what the other tab saved, so an empty one has to be repeated as well.
+    await edit(await row(link.id), { pass_all: "on" });
+    expect((await old.press("Save changes", mine)).message()).toContain(
+      "Pass on every value visitors add after “?”: no",
+    );
   });
 
   test("shows a link and its history as they were at the same moment", async () => {
@@ -537,6 +560,11 @@ describe("the list", () => {
       expect(await found(text), text).toEqual(["quick example.com/2"]);
     expect(await found("/docs")).toEqual([setup, "other example.org/docs"]);
     expect(await found("go.localhost/docs/setup")).toEqual([setup]);
+    // Without a name in it, the text is only looked for as it is.
+    await create("video", "https://example.org/?id=42");
+    expect(await found("/?id=42")).toEqual(["video example.org/?id=42"]);
+    for (const text of ["/#top", "/?no-such", "https://go.localhost/", "go.localhost/?tag=discord"])
+      expect((await (await Page.open("/")).press("Search", { text })).text, text).toContain("No links match");
   });
 
   test("finds a destination as it was typed, although it is saved in another spelling", async () => {
@@ -544,7 +572,12 @@ describe("the list", () => {
     await create("german", "https://münchen.example/Straße?a=ü");
     await create("quote", "https://example.com?ref=it's|here");
     await create("other", "https://example.com/");
+    await create("inside", "https://sub.example.net/");
+    await create("exact", "https://example.net/");
     for (const [text, name] of [
+      ["https://example.net/", "exact"],
+      ["https://example.net", "exact"],
+      ["https://MÜNCHEN.example", "german"],
       ["捷運", "wiki"],
       ["zh.wikipedia.org/wiki/捷運", "wiki"],
       ["https://zh.wikipedia.org/wiki/捷運#路線", "wiki"],

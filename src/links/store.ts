@@ -97,7 +97,12 @@ export async function getLinks(db: D1Database, ids: readonly string[]): Promise<
   return results;
 }
 
-/** A link and its past, newest first, all as they were at one moment. */
+export async function getChange(db: D1Database, linkId: string, id: string): Promise<Change | undefined> {
+  const change = db.prepare("SELECT * FROM changes WHERE id = ?1 AND link_id = ?2").bind(id, linkId);
+  return (await change.first<Change>()) ?? undefined;
+}
+
+/** A link and its past, newest first, all as they were at one moment. Only the latest 100 changes, but every name. */
 export async function getHistory(
   db: D1Database,
   id: string,

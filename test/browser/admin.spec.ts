@@ -170,6 +170,27 @@ test("the back button and an old tab cannot undo a newer change", async ({ page,
   expect(await target(page, name)).toEqual([302, "https://example.com/2"]);
 });
 
+test("a message about the login keeps the one with values that are not saved yet", async ({
+  page,
+  context,
+  javaScriptEnabled,
+}) => {
+  test.skip(!javaScriptEnabled, "Without scripts there is no message about the login.");
+  await create(page, unique(), "https://example.com/1");
+  const old = await context.newPage();
+  await old.goto(page.url());
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await old.getByLabel("Leads to").fill("https://example.com/mine");
+  await old.getByRole("button", { name: "Save changes" }).click();
+  await context.addCookies([{ name: "login", value: "ended", url: new URL(page.url()).origin }]);
+  for (let i = 0; i < 2; i++) {
+    await old.getByRole("button", { name: "Save changes" }).click();
+    await expect(old.getByRole("alert").first()).toContainText("Your login ended");
+    await expect(old.getByRole("alert").nth(1)).toContainText("https://example.com/mine");
+    await expect(old.getByRole("alert")).toHaveCount(2);
+  }
+});
+
 test("the longest possible name fits on every page", async ({ page, javaScriptEnabled }) => {
   const name = unique().padEnd(100, "x");
   await create(page, name, `https://example.com/${"y".repeat(300)}`, "z".repeat(300));
@@ -200,7 +221,8 @@ test("copying an address", async ({ page, context, javaScriptEnabled }) => {
   test.skip(!javaScriptEnabled, "The button only appears with JavaScript.");
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const name = unique();
-  await create(page, name, "https://example.com/");
+  const url = "https://example.com/?from=https://go.localhost/x";
+  await create(page, name, url);
   await page.getByRole("button", { name: "Copy the short link" }).click();
   await expect(page.getByRole("button", { name: "Copied" })).toHaveText("Copied");
   const { port } = new URL(page.url());
@@ -209,6 +231,8 @@ test("copying an address", async ({ page, context, javaScriptEnabled }) => {
   expect(copied).toBe(`http://go.localhost:${port}/${name}`);
   expect((await page.request.get(copied, { maxRedirects: 0 })).status()).toBe(302);
   await expect(page.getByRole("link", { name: "Open" })).toHaveAttribute("href", copied);
+  // The destination is content, which saving the form again must not change.
+  await expect(page.getByLabel("Leads to")).toHaveValue(url);
 });
 
 test("a refused copy does not say it worked", async ({ page, javaScriptEnabled }) => {

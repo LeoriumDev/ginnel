@@ -59,21 +59,24 @@ if (all) {
 // it, because the page's rules allow forms to go to this site only. The page then stays as it is and says nothing.
 // The login can also end just after saving, so this cannot promise that nothing was saved. Sending a form twice is safe.
 let sent;
+let notice;
 document.addEventListener("submit", (event) => (sent = event.target));
 document.addEventListener("securitypolicyviolation", (event) => {
   if (event.effectiveDirective !== "form-action" || !sent) return;
   // A search has nothing to lose, so it can go to the login page and come back.
   if (sent.method === "get") return location.assign(`${sent.action}?${new URLSearchParams(new FormData(sent))}`);
-  document.querySelector(".message")?.remove();
-  const message = document.createElement("p");
-  message.className = "message problem";
-  message.role = "alert";
+  // "Changes saved" would contradict this one. A problem stays, because it can contain what was not saved earlier.
+  document.querySelector(".message.done")?.remove();
+  notice?.remove();
+  notice = document.createElement("p");
+  notice.className = "message problem";
+  notice.role = "alert";
   const login = document.createElement("a");
   Object.assign(login, { href: "/", target: "_blank", textContent: "Log in" });
-  message.append("Your login ended before this was confirmed as saved. What you typed is still here. ", login);
-  message.append(" in a new tab, then come back and press the button again.");
+  notice.append("Your login ended before this was confirmed as saved. What you typed is still here. ", login);
+  notice.append(" in a new tab, then come back and press the button again.");
   // An open popover covers the rest of the page.
-  (sent.matches(":popover-open") ? sent : document.querySelector("main")).prepend(message);
+  (sent.matches(":popover-open") ? sent : document.querySelector("main")).prepend(notice);
   // In the middle, because on a phone the menu covers the top.
-  message.scrollIntoView({ block: "center" });
+  notice.scrollIntoView({ block: "center" });
 });

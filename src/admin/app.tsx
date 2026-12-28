@@ -10,12 +10,12 @@ import { type DestinationProblem, parseDestination } from "../links/destination.
 import { ID } from "../links/id.ts";
 import { type NameProblem, RANDOM_LENGTH, parseName, randomName } from "../links/name.ts";
 import {
-  type Change,
   type Link,
   type NewChange,
   SORTS,
   PAGE_SIZE,
   type Search,
+  getChange,
   getHistory,
   getLink,
   getLinks,
@@ -238,8 +238,7 @@ admin.post("/links", async (c) => {
     ]);
     if (outcome.ok) return c.redirect(savedAddress(input.linkId, "created", input.changeId), 303);
     // After a double click, the first try saved the link under another random name than this one.
-    const { changes } = random && outcome.reason === "stale" ? await getHistory(db, input.linkId) : { changes: [] };
-    const saved = changes.find((change) => change.id === input.changeId);
+    const saved = random && outcome.reason === "stale" ? await getChange(db, input.linkId, input.changeId) : undefined;
     if (saved?.url === destination.url && saved.note === input.note) {
       return c.redirect(savedAddress(input.linkId, "repeated", input.changeId), 303);
     }
@@ -279,7 +278,7 @@ async function linkPage(
     <LinkPage
       email={c.var.email}
       host={config.LINK_HOST}
-      message={options.message ?? savedMessage(c, link, history.changes)}
+      message={options.message ?? (await savedMessage(c, link))}
       link={link}
       input={
         options.input ?? {
@@ -410,10 +409,10 @@ admin.post("/links/:id/state", async (c) => {
   );
 });
 
-function savedMessage(c: Context<Env>, link: Link, changes: readonly Change[]): Message | undefined {
+async function savedMessage(c: Context<Env>, link: Link): Promise<Message | undefined> {
   const change = c.req.query("change");
   if (change === link.change_id) return done(c);
-  return changes.some(({ id: known }) => known === change) ? CHANGED_SINCE : undefined;
+  return change !== undefined && (await getChange(c.env.db, link.id, change)) ? CHANGED_SINCE : undefined;
 }
 
 /** The message is tied to the change it is about, so an old address cannot claim something that is no longer true. */
@@ -431,8 +430,7 @@ async function save(c: Context<Env>, link: Link, change: NewChange, message: str
   if (outcome.reason === "taken" && input) {
     return linkPage(c, link, { message: { kind: "problem", text: REFUSED["taken"] ?? "" }, input, status: 409 });
   }
-  const { changes } = await getHistory(c.env.db, link.id);
-  const saved = changes.find((known) => known.id === change.changeId);
+  const saved = await getChange(c.env.db, link.id, change.changeId);
   // The back button brings back a form with a used ID. Its new content was not saved, only the old.
   if (
     saved &&
@@ -440,8 +438,8 @@ async function save(c: Context<Env>, link: Link, change: NewChange, message: str
   ) {
     return linkPage(c, link, { message: CHANGED_SINCE, status: 409 });
   }
-  const pass = input?.passAll ? "\nPass on every value visitors add after “?”" : "";
-  const mine = input ? `\nYour version was:\n${input.name}\n${input.url}\n${input.note}${pass}` : "";
+  const pass = `Pass on every value visitors add after “?”: ${input?.passAll ? "yes" : "no"}`;
+  const mine = input ? `\nYour version was:\n${input.name}\n${input.url}\n${input.note}\n${pass}` : "";
   return linkPage(c, link, { message: { kind: "problem", text: `${REFUSED["stale"]}${mine}` }, status: 409 });
 }
 

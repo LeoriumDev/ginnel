@@ -27,8 +27,11 @@ export default {
       patience: 5000,
     });
     if (!response.headers.get("content-type")?.startsWith("text/html")) return response;
-    // Without this, "Open" and "Copy" on the admin page would lead to an address that does not work here.
-    const page = await response.text();
-    return new Response(page.replaceAll(`https://${env.LINK_HOST}/`, `http://${env.LINK_HOST}:${url.port}/`), response);
+    // Without this, "Open" and "Copy" on the admin page would lead to an address that does not work here. The fields of
+    // the forms stay as they are, because their content is saved.
+    const page = (await response.text())
+      .replaceAll(`href="https://${env.LINK_HOST}/`, `href="http://${env.LINK_HOST}:${url.port}/`)
+      .replaceAll(`data-copy="https://${env.LINK_HOST}/`, `data-copy="http://${env.LINK_HOST}:${url.port}/`);
+    return new Response(page, response);
   },
 } satisfies ExportedHandler<Env>;

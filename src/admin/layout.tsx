@@ -17,7 +17,7 @@ export interface Message {
  * Browsers keep the style and the script for a year, so their address has to change whenever their content does.
  * A test says what to write here.
  */
-export const FILES_VERSION = "fbaca5a4fd";
+export const FILES_VERSION = "8f3b6077bb";
 
 /**
  * Tells the browser which pages to load before they are clicked. The tabs of the list load at once, other pages when the

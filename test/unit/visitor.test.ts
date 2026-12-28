@@ -98,6 +98,7 @@ test("a tag is a registered-looking label or unknown, never the visitor's own te
   // The rest of the address may be in capital letters, and such a value is passed on as well.
   expect(source("UTM_SOURCE=Newsletter")).toBe("newsletter");
   expect(source("x=1&TAG=A&utm_source=b")).toBe("a");
+  expect(source("TAG=other&tag=discord")).toBe("discord");
   // Chat apps can make the character after an address part of it.
   for (const end of [".", ")", "。", "/", "\u200b", "»."]) expect(source(`tag=discord${end}`), end).toBe("discord");
   expect(source("tag=a-")).toBe("a-");

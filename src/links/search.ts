@@ -20,7 +20,9 @@ export function spellings(text: string, linkHost: string): Spellings {
   const url = complete || path !== text ? URL.parse(complete ? text : `https://${text}`) : null;
   // Some signs become a full stop in a hostname, which every address has.
   const known = url !== null && /[a-z0-9]/.test(url.hostname);
-  const host = known ? url.href.replace(/^https?:\/\//, "").replace(/^([^/]*)\/$/, "$1") : path;
+  // A complete address keeps its "https://" and "/", so "https://example.com/" does not find "https://sub.example.com/".
+  let host = path;
+  if (known) host = complete ? url.href : url.href.replace(/^https?:\/\//, "").replace(/^([^/]*)\/$/, "$1");
   return { name: nameIn(typed, linkHost) ?? typed, path: path.toLowerCase(), host: host.toLowerCase() };
 }
 
@@ -30,6 +32,6 @@ function nameIn(text: string, linkHost: string): string | undefined {
   const path = address.startsWith(`${linkHost}/`) ? address.slice(linkHost.length) : text;
   if (!path.startsWith("/")) return undefined;
   const place = path.replace(/[?#].*$/s, "");
-  // "/q" is no name, but the start of some.
-  return readPath(place)?.name ?? place.slice(1);
+  // "/q" is no name, but the start of some. An empty text would be found in every name.
+  return readPath(place)?.name ?? (place.slice(1) || undefined);
 }
