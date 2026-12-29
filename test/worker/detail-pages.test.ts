@@ -164,7 +164,8 @@ describe("the details on a link's page", () => {
   test("every number is the right one, and each card names its own total", async () => {
     const id = await sample();
     const page = await Page.open(`/links/${id}`);
-    const basis = "40 of 100 clicks, counted since 10 Dec";
+    const basis = "40 of 100 clicks";
+    expect(page.text).toContain("were first counted on 10 Dec.");
     expect(page.text).toContain(`Time of day ${basis}`);
     expect(page.rows(`System ${basis}`)).toStrictEqual([
       ["iOS", "17 43%"],
@@ -202,11 +203,13 @@ describe("the details on a link's page", () => {
     expect(page.attribute("svg", "aria-label").at(-1)).toContain("The highest is 24.");
 
     const week = await page.follow("7 days");
-    expect(week.rows("System 30 clicks, counted since 10 Dec")).toStrictEqual([
+    expect(week.rows("System 30 clicks")).toStrictEqual([
       ["ChromeOS", "12 40%"],
       ["Other", "11 37%"],
       ["iOS", "7 23%"],
     ]);
+    // All of these days have details, so an earlier first day would only confuse.
+    expect(week.text).not.toContain("first counted");
   });
 
   test("an invented site is text and never a link", async () => {
@@ -228,7 +231,7 @@ describe("the details on a link's page", () => {
     ]);
     await open("/arch", { referer: "https://www.example.com/secret" });
     const after = await page();
-    expect(after.rows("Referring site 1 of 2 clicks, counted since 24 Dec")).toStrictEqual([["example.com", "1"]]);
+    expect(after.rows("Referring site 1 of 2 clicks")).toStrictEqual([["example.com", "1"]]);
     expect(after.rows("Time of day").find(([, count]) => count === "1")).toStrictEqual(["12:00–12:59", "1"]);
     // The setting can stay on while statistics are off, after an earlier version turned them off.
     await env.DB.prepare("DELETE FROM details").run();
@@ -239,9 +242,12 @@ describe("the details on a link's page", () => {
   test("days without them show none, and say since when there are some", async () => {
     const id = await sample();
     const page = await Page.open(`/links/${id}?from=2026-11-30&to=2026-12-02`);
-    expect(said(page)).toStrictEqual([
-      "On these days, no time of day, system, browser or referring site was counted. This link has them since 10 Dec.",
-    ]);
+    const none = "On these days, no time of day, system, browser or referring site was counted.";
+    const first = "For this link, time of day, systems, browsers and referring sites were first counted on 10 Dec.";
+    expect(said(page)).toStrictEqual([first, none]);
+    // Counted before, but not on this day.
+    await clicks(id, "2026-12-15", 5);
+    expect(said(await Page.open(`/links/${id}?from=2026-12-15&to=2026-12-16`))).toStrictEqual([none]);
   });
 
   test("after they were turned off, the old numbers stay and are called old", async () => {
@@ -278,9 +284,7 @@ describe("the details on a link's page", () => {
     };
     expect(await shown(addDays(today, -366))).toStrictEqual([[["02:00–02:59", "2"]], true]);
     expect(await shown(addDays(today, -365))).toStrictEqual([[["02:00–02:59", "2"]], false]);
-    expect(
-      (await Page.open(`/links/${id}?range=all`)).rows("System 2 of 3 clicks, counted since 23 Dec 2025"),
-    ).toStrictEqual([["iOS", "2"]]);
+    expect((await Page.open(`/links/${id}?range=all`)).rows("System 2 of 3 clicks")).toStrictEqual([["iOS", "2"]]);
   });
 
   test("a flood of invented sites shows the hundred most common", async () => {
@@ -289,7 +293,7 @@ describe("the details on a link's page", () => {
     const total = Object.values(sites).reduce((sum, count) => sum + count, 0);
     const day = { "hour:01": total, "system:ios": total, "browser:app": total };
     await put(id, "2026-12-24", { ...day, ...sites }, total);
-    const title = `Referring site ${total.toLocaleString("en")} clicks, counted since 24 Dec`;
+    const title = `Referring site ${total.toLocaleString("en")} clicks`;
     const page = await Page.open(`/links/${id}`);
     const rows = [...page.rows(title), ...page.rows("Referring site")];
     expect(rows.map(([site]) => site)).toStrictEqual(Array.from({ length: 100 }, (_, i) => `s${i}.example`));

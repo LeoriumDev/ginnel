@@ -52,15 +52,19 @@ export const SettingsPage: FC<{
   email: string;
   message?: Message | undefined;
   /** What the form shows. */
+  /** What the form shows, which is what the owner typed if that was refused. */
   settings: Settings;
+  /** What is stored now. */
+  stored: Settings;
   /** What was stored when the owner opened the form. */
   was: SettingValues;
   usage: Usage;
   zones: readonly string[];
 }> = ({ t, ...props }) => {
-  const { statistics, details, plan } = props.settings;
+  const { statistics, details, plan } = props.stored;
   const { requests } = props.usage;
-  const level = details === "on" && statistics === "basic" ? "full" : statistics;
+  const typed = props.settings;
+  const level = typed.details === "on" && typed.statistics === "basic" ? "full" : typed.statistics;
   const countedUntil = requestsAt(FREE_COUNTED_REQUESTS, props.usage, details);
   return (
     <Page t={t} title={t.settings.title} section="settings" email={props.email} message={props.message}>
@@ -93,7 +97,7 @@ export const SettingsPage: FC<{
             </span>
           </label>
           <p class="hint">{t.details.privacy()}</p>
-          {plan === "free" && (
+          {typed.plan === "free" && (
             <>
               <table class="plain costs">
                 <thead>

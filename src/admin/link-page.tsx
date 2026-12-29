@@ -506,16 +506,18 @@ const DetailCards: FC<{
   const counting = settings.statistics !== "off";
   if (since === undefined)
     return <p class="hint">{counting && settings.details === "on" ? t.details.waiting : t.details.turnOn()}</p>;
-  const firstDay = t.format.date(since, "UTC", new Date(today));
   const longer = countDaysBetween(statistics.from, statistics.to) > LONGEST_DETAILS;
-  const basis = (total: number) => t.details.basis(total, statistics.clicks, firstDay);
+  const basis = (total: number) => t.details.basis(total, statistics.clicks);
   const hourly = hours.shares.map(({ value, clicks }) => ({ label: `${value}:00–${value}:59`, clicks }));
   return (
     <>
       {counting && settings.details === "off" && <p class="hint">{t.details.turnedOff}</p>}
       {longer && <p class="hint">{t.details.lastDays(LONGEST_DETAILS)}</p>}
+      {since > statistics.from && (
+        <p class="hint">{t.details.firstCounted(t.format.date(since, "UTC", new Date(today)))}</p>
+      )}
       {hours.total === 0 ? (
-        <p class="hint">{t.details.none(firstDay)}</p>
+        <p class="hint">{t.details.none}</p>
       ) : (
         <div class="shares">
           <div class="raised hours">

@@ -431,8 +431,9 @@ export const zhTW: typeof en = {
     inApp: "App 內建瀏覽器",
     noSite: "未提供",
     unknownSite: "無法辨識",
-    basis: (counted, clicks, since) =>
-      `${counted < clicks ? `${number(clicks)} 次點擊中的 ${number(counted)} 次` : `${number(counted)} 次點擊`}，從 ${since} 起`,
+    basis: (counted, clicks) =>
+      counted < clicks ? `${number(clicks)} 次點擊中的 ${number(counted)} 次` : `${number(counted)} 次點擊`,
+    firstCounted: (day) => `這個連結從 ${day} 開始計算時段、作業系統、瀏覽器和參照網站。`,
     chart: (highest) => `一天中各時段的點擊次數，最高是 ${highest}。下方表格有所有數字。`,
     mostSites: (count) => `只顯示次數最多的 ${number(count)} 個網站。`,
     turnOn: () => (
@@ -443,7 +444,7 @@ export const zhTW: typeof en = {
     ),
     waiting: "下次有人點擊後，這裡會顯示時段、作業系統、瀏覽器和參照網站。",
     turnedOff: "設定裡已經關閉時段、作業系統、瀏覽器和參照網站的統計，這些是之前的數字。",
-    none: (since) => `這段期間沒有計算時段、作業系統、瀏覽器和參照網站。這個連結從 ${since} 開始才有這些數字。`,
+    none: "這段期間沒有計算時段、作業系統、瀏覽器和參照網站。",
     notWithFilter:
       "只看部分點擊時，不會顯示時段、作業系統、瀏覽器和參照網站。這幾項分開計算，所以無法知道哪些屬於同一次點擊。",
     lastDays: (days) => `時段、作業系統、瀏覽器和參照網站只顯示這段期間的最後 ${number(days)} 天。`,

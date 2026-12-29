@@ -693,6 +693,7 @@ async function settingsPage(
       email={c.var.email}
       message={message}
       settings={typed?.settings ?? settings}
+      stored={settings}
       was={typed?.was ?? toValues(settings)}
       usage={await usageToday(c.env.db, c.env.now())}
       zones={Intl.supportedValuesOf("timeZone")}

@@ -476,8 +476,12 @@ export const en = {
     noSite: "None named",
     unknownSite: "Not recognized",
     /** Which clicks a card is about. Details can be missing for some of them. */
-    basis: (counted: number, clicks: number, since: string) =>
-      `${counted < clicks ? `${number(counted)} of ${number(clicks)} clicks` : `${number(counted)} ${counted === 1 ? "click" : "clicks"}`}, counted since ${since}`,
+    basis: (counted: number, clicks: number) =>
+      counted < clicks
+        ? `${number(counted)} of ${number(clicks)} clicks`
+        : `${number(counted)} ${counted === 1 ? "click" : "clicks"}`,
+    firstCounted: (day: string) =>
+      `For this link, time of day, systems, browsers and referring sites were first counted on ${day}.`,
     chart: (highest: number) =>
       `Clicks per hour of the day. The highest is ${highest}. The table below has every number.`,
     mostSites: (count: number) => `Only the ${number(count)} most common sites are shown.`,
@@ -490,8 +494,7 @@ export const en = {
     waiting: "Time of day, systems, browsers and referring sites appear here after the next click.",
     turnedOff:
       "Time of day, systems, browsers and referring sites are turned off in the settings. These are older numbers.",
-    none: (since: string) =>
-      `On these days, no time of day, system, browser or referring site was counted. This link has them since ${since}.`,
+    none: "On these days, no time of day, system, browser or referring site was counted.",
     notWithFilter:
       "Time of day, systems, browsers and referring sites are hidden while only some clicks are shown. Each is counted on its own, so nobody can tell which of them belong together.",
     lastDays: (days: number) =>
