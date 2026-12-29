@@ -33,7 +33,7 @@
     "import": "node scripts/import.ts"
   },
   "dependencies": {
-    "hono": "5.0.4",
+    "hono": "5.0.5",
     "isbot": "5.2.6",
     "jose": "6.3.1",
     "qr": "0.7.2",
