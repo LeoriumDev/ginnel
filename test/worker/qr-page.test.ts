@@ -119,11 +119,31 @@ describe("the page for the design", () => {
   });
 
   test("takes any image, also one that looks like a part of a code or is one", async () => {
+    const images: (string | null)[] = [];
     for (const drawing of [corner, qr]) {
       const page = await upload(await Page.open("/qr"), await drawPng(108, 108, drawing));
       expect(page.message()).toBe("Changes saved.");
-      expect(preview(page)).toContain(`base64,${(await stored())!.image}"`);
+      const { image } = (await stored())!;
+      expect(preview(page)).toContain(`base64,${image}"`);
+      // The new image replaces the one before.
+      expect(images).not.toContain(image);
+      images.push(image);
     }
+  });
+
+  test("stores only the picture, also of an image that the script sends", async () => {
+    const file = String.fromCharCode(...(await drawPng(64, 64, disc)));
+    const send = async (image: string) => {
+      const form = new FormData();
+      for (const [name, value] of (await Page.open("/qr")).fields("Save design")) form.append(name, value);
+      form.set("image", btoa(image));
+      form.delete("no_image");
+      expect((await Page.from(await adminPost("/qr", form), "/qr")).message()).toBe("Changes saved.");
+      return (await stored())!.image!;
+    };
+    const image = await send(`${file}<svg onload='alert(1)'/>`);
+    expect(atob(image)).not.toContain("svg");
+    expect(await send(file)).toBe(image);
   });
 
   test("refuses files that are no small PNG, and anything else the script or a stranger could send", async () => {

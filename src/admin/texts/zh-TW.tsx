@@ -217,7 +217,7 @@ export const zhTW: typeof en = {
     light: "背景",
     lightHint: "要淺很多",
     image: "中間的圖片",
-    imageHint: "任何圖片都可以，但不要放另一個 QR Code",
+    imageHint: "任何圖片都可以，但不要看起來像 QR Code",
     onlyPng: "JavaScript 已關閉，所以圖片必須是 PNG，而且最大 128 × 128 像素。",
     unreadable: "無法把這個檔案當成圖片開啟。請改用 PNG、JPEG、WebP 或 SVG。",
     noImage: "不放圖片",

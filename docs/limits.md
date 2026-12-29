@@ -32,9 +32,8 @@ The [Workers Paid plan](https://developers.cloudflare.com/workers/platform/prici
 |---|---|
 | Links stop when Cloudflare's database is unavailable. Visitors then see "Try again in a moment" | A second copy could show old addresses, or bring back a blocked link |
 | On the free plan, an admin page can rarely show Cloudflare's error 1102 | The plan allows 10 ms of computing per request. A redirect needs about 2 ms, but an admin page sometimes needs more, mostly the first time it is opened. Reload the page. Links are not affected |
-| A QR code as the image in the middle of a QR code can open the wrong address, or none | A scanner sees two codes and chooses one. Ginnel takes any image without looking at what it shows |
+| An image that looks like a QR code can make a code open the wrong address, or none. That means another QR code, or several square rings with a dot like those in its corners | Scanners search for those rings to find a code. Ginnel takes any image without looking at what it shows, so scan a code with your phone before you print many |
 | A backup has to fit into memory: about two million click counters | A very large installation needs [Cloudflare's own export](https://developers.cloudflare.com/d1/best-practices/import-export-data/) |
-| About a third of ordinary app icons cannot be used inside QR codes | Most of them have a ring, which scanners confuse with the corners of a code. Use an icon without one, or only colors |
 | Only clicks are counted, not visitors | Counting people needs data about each visit, which this version does not store |
 | With the level Full, a stranger can put invented sites into your statistics, and with many of them hide the real ones of that day | A browser can claim any site. A day's list has room for about 40 sites with very long names, or 100 with ordinary ones. Further ones are counted as "Not recognized" |
 | Many iPads count as macOS, and Brave and some other browsers as Chrome | That is what they say about themselves |

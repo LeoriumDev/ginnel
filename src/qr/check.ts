@@ -12,7 +12,8 @@ const LEAST_CONTRAST = 7;
 
 /**
  * Says why codes in these colors could be hard to scan, or null if they are fine. Images need no check: the field for
- * them is so small that scanners can repair the code. Only another QR code there can mislead them, which the page says.
+ * them is so small that scanners can repair the code. Only one that looks like a QR code itself can mislead them, which
+ * the page says.
  */
 export function checkColors(dark: string, light: string): ColorProblem | null {
   if (!isColor(dark) || !isColor(light)) return "color";

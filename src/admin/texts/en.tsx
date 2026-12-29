@@ -247,7 +247,7 @@ export const en = {
     light: "Background",
     lightHint: "much lighter",
     image: "Image in the middle",
-    imageHint: "any image except another QR code",
+    imageHint: "any image that does not look like a QR code",
     onlyPng: "JavaScript is off, so the image has to be a PNG of at most 128 × 128 pixels.",
     unreadable: "This file cannot be opened as an image. Try a PNG, JPEG, WebP or SVG.",
     noImage: "No image",

@@ -59,7 +59,7 @@ What each version contains, what it must pass, and what we promise not to break.
 
 - [x] The rules of 0.1 pass again
 - [x] Updating from 0.1 and 0.2 keeps every link and number, and collects nothing new
-- [x] At least two of three QR readers can read every test design that Ginnel accepts, also in a small and blurred picture
+- [x] At least two of three QR readers can read every test design that Ginnel 0.3.0 accepts, also in a small and blurred picture
 
 ## 0.4 to 0.7: stage 2
 
