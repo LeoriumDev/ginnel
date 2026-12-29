@@ -124,15 +124,19 @@ describe.each(Object.entries(backups))("%s", (_file, content) => {
   test("can still be restored, and every address answers as it always did", async () => {
     const backup = Backup.parse(content.default);
     await run(toSql(backup));
-    expect(await answers()).toStrictEqual(addresses);
 
     const saved = await env.DB.prepare("SELECT * FROM changes ORDER BY link_id, version").all();
     expect(saved.results).toStrictEqual(backup.changes);
     const details = await env.DB.prepare("SELECT * FROM details ORDER BY link_id, day").all();
     expect(details.results).toStrictEqual(backup.details);
     expect((await env.DB.prepare("SELECT * FROM qr_design").all()).results).toStrictEqual(backup.qr_design);
+
+    // Only now, because opening the addresses counts them.
+    expect(await answers()).toStrictEqual(addresses);
     const link = await row(backup.changes[0]!.link_id);
-    expect(await (await adminGet(`/links/${link.id}?range=all`)).text()).toMatch(/<strong>\d+<\/strong> clicks/);
+    expect(await (await adminGet(`/links/${link.id}?range=all`)).text()).toMatch(
+      backup.settings["language"] === "zh-TW" ? /<strong>\d+<\/strong> 次點擊/ : /<strong>\d+<\/strong> clicks/,
+    );
   });
 });
 
