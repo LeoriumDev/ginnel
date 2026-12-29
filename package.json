@@ -33,7 +33,7 @@
     "import": "node scripts/import.ts"
   },
   "dependencies": {
-    "hono": "5.0.3",
+    "hono": "5.0.4",
     "isbot": "5.2.6",
     "jose": "6.3.1",
     "qr": "0.7.2",
@@ -41,19 +41,19 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@cloudflare/vitest-plugin": "1.12.1",
+    "@cloudflare/vitest-plugin": "1.13.2",
     "@playwright/test": "1.66.1",
-    "@stryker-mutator/core": "10.1.1",
-    "@stryker-mutator/vitest-runner": "10.1.1",
+    "@stryker-mutator/core": "10.2.0",
+    "@stryker-mutator/vitest-runner": "10.2.0",
     "@types/node": "26.6.12",
     "fast-check": "5.0.1",
-    "knip": "6.56.2",
-    "oxfmt": "0.83.0",
-    "oxlint": "1.98.0",
-    "oxlint-tsgolint": "7.0.2009",
-    "typescript": "7.0.2",
+    "knip": "6.57.0",
+    "oxfmt": "0.84.0",
+    "oxlint": "1.99.0",
+    "oxlint-tsgolint": "7.1.2000",
+    "typescript": "7.1.2",
     "vitest": "5.1.2",
-    "wrangler": "4.175.0"
+    "wrangler": "4.176.2"
   },
   "engines": {
     "node": ">=22.19"
