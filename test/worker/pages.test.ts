@@ -802,6 +802,7 @@ describe("the language", () => {
 
   test("is the browser's until the owner chooses one, and changes no address and no saved value", async () => {
     const link = await create("arch");
+    await open("/arch");
     const statistics = `/links/${link.id}?unit=Week`;
     const automatic = await Page.open(statistics, chinese);
     expect(automatic.attribute("html", "lang")).toStrictEqual(["zh-TW"]);
