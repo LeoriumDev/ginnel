@@ -108,6 +108,8 @@ test("after the login ended, a form says so, keeps what was typed and can be sen
 }) => {
   const name = unique();
   await create(page, name, "https://example.com/");
+  // A picture that still loads when the login ends would be sent to the login page too.
+  await page.waitForLoadState();
   const { origin, pathname } = new URL(page.url());
   const statistics = origin + pathname;
   // The browser reports the redirect it refused.
