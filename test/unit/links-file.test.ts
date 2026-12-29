@@ -13,13 +13,35 @@ describe("CSV", () => {
   test("everything that is written can be read again", async () => {
     const value = fc.oneof(
       fc.string(),
-      fc.constantFrom('"', '""', ",", ";", "\t", "\r\n", "\n", " a ", "中文", "\uFEFF"),
+      fc.constantFrom(
+        '"',
+        '""',
+        ",",
+        ";",
+        "\t",
+        "\r\n",
+        "\n",
+        " a ",
+        "中文",
+        "\uFEFF",
+        "=1+1",
+        "'=1",
+        "''@a",
+        "-1",
+        "'a",
+      ),
     );
     await fc.assert(
       fc.property(fc.array(fc.tuple(fc.constant("x"), value, value), { minLength: 1 }), (rows) => {
         // The first line decides about the separator, so it is a header as in a real file.
         expect(cells(toCsv([["a", "b", "c"], ...rows]))).toEqual([["a", "b", "c"], ...rows]);
       }),
+    );
+  });
+
+  test("no cell can be run as a formula by a spreadsheet", () => {
+    expect(toCsv([["=1+1", "+1", "-1", "@a", "\t=1", "'=1", "'a", "a=1", -1]])).toBe(
+      `\uFEFF'=1+1,'+1,'-1,'@a,"'\t=1",''=1,'a,a=1,-1\r\n`,
     );
   });
 
@@ -48,6 +70,7 @@ describe("checking a file of links", () => {
       '{"links":[{"title":"Hello","slashtag":"abc","shortUrl":"rebrand.ly/x","destination":"https://example.com/"}]}',
     ],
     ["short addresses without https", "Link;Long URL;Title\nbit.ly/abc;https://example.com/;Hello"],
+    ["a port and other letters", "Link,Long URL,Title\n例子.公司:8080/abc,https://example.com/,Hello"],
     ["Bitly's export", "Bitlink,Custom Bitlink,Long URL,Clicks,Status\nbit.ly/abc,,https://example.com/,7,active", ""],
     ["quoted headers", 'slug;url;"title, a, b"\nabc;https://example.com/;Hello', ""],
     ["Short.io", "Path;Original URL;Title\nabc;https://example.com/;Hello"],
@@ -87,12 +110,15 @@ describe("checking a file of links", () => {
       "state,https://example.com/,,archived",
       "pass,https://example.com/,,,some",
       "GOOD,https://example.com/other",
+      "v1.0/notes,https://example.com/",
     ];
     const { good, problems } = check(rows.join("\n"));
     expect(good.map((link) => link.name)).toEqual(["good"]);
-    expect(problems.map(({ line }) => line)).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+    expect(problems.map(({ line }) => line)).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
     expect(problems[0]?.text).toBe("(no name): it has no name");
-    expect(problems.at(-1)?.text).toContain("line 2 has this name already");
+    expect(problems.at(-2)?.text).toContain("line 2 has this name already");
+    // Without its first part, it would become another link than the one that was printed.
+    expect(problems.at(-1)?.text).toBe("v1.0/notes: a name can only have the letters a to z, digits, “-” and “/”");
   });
 
   const change = (link: string, version: number, name: string, url: string) =>

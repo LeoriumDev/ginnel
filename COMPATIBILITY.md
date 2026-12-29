@@ -55,7 +55,7 @@ A security problem can make this faster. The release notes then say so.
 
 ## How this is checked on every change
 
-The first three run today. The others need an earlier release to compare with, so they start with 0.2, and those for the API, commands and MCP with the version that adds them.
+The first three run today. For the next two, the tests make one edit on the new database exactly as the old program writes it. Running the old program itself, and the last two, follow in later versions; those for the API, commands and MCP with the version that adds them.
 
 | Check | Catches |
 |---|---|

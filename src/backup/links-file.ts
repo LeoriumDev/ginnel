@@ -103,8 +103,10 @@ export function checkLinks(
     const cell = (column: Column) => cells[position.get(column) ?? -1]?.trim() ?? "";
     const problem = (reason: string) =>
       result.problems.push({ line, text: `${cell("name") || "(no name)"}: ${reason}` });
-    // Some tools give the whole short address. No name contains a full stop, so that is always a hostname.
-    const parsed = parseName(cell("name").replace(/^(?:https?:\/\/[^/]*|[^/]*\.[^/]*)\//i, ""));
+    // Some tools give the whole short address. A first part such as "v1.0" is no hostname, and stays, so it is refused.
+    const parsed = parseName(
+      cell("name").replace(/^(?:https?:\/\/[^/]*|[^/]*\.(?:\p{L}{2,}|xn--[^/.:]+)(?::\d+)?)\//iu, ""),
+    );
     const destination = parseDestination(cell("url"), ownHosts);
     const [note, state, pass] = [
       cells[position.get("note") ?? -1] ?? "",

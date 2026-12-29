@@ -4,6 +4,9 @@ export interface Row {
   cells: string[];
 }
 
+/** Spreadsheets run a cell that starts like this as a formula, which could send the other cells to a stranger. */
+const FORMULA = /^'*[=+\-@\t\r]/;
+
 /** Reads CSV as spreadsheets and other link shorteners write it: with commas, semicolons or tabs. */
 export function parseCsv(text: string): Row[] {
   const input = text.replace(/^\uFEFF/, "");
@@ -23,10 +26,12 @@ export function parseCsv(text: string): Row[] {
     const found = cell.exec(input);
     if (!found) throw new Error(`Line ${line} has a quotation mark in the wrong place.`);
     const [whole, quoted, plain, end] = found;
-    row.cells.push(quoted === undefined ? (plain ?? "") : quoted.replaceAll('""', '"'));
+    const value = quoted === undefined ? (plain ?? "") : quoted.replaceAll('""', '"');
+    // Takes away the "'" that keeps a cell from being run as a formula.
+    row.cells.push(value.startsWith("'") && FORMULA.test(value) ? value.slice(1) : value);
     line += whole.split("\n").length - 1;
     if (end === separator) continue;
-    if (row.cells.some((value) => value !== "")) rows.push(row);
+    if (row.cells.some((one) => one !== "")) rows.push(row);
     row = { line, cells: [] };
   }
   return rows;
@@ -34,7 +39,9 @@ export function parseCsv(text: string): Row[] {
 
 /** Writes CSV that Excel opens with every letter intact, which needs the invisible sign at the start. */
 export function toCsv(rows: readonly (readonly (string | number)[])[]): string {
-  const quote = (value: string | number) =>
-    /[",;\t\r\n]|^\s|\s$/.test(String(value)) ? `"${String(value).replaceAll('"', '""')}"` : String(value);
+  const quote = (cell: string | number) => {
+    const value = typeof cell === "string" && FORMULA.test(cell) ? `'${cell}` : String(cell);
+    return /[",;\t\r\n]|^\s|\s$/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
+  };
   return "\uFEFF" + rows.map((row) => row.map(quote).join(",") + "\r\n").join("");
 }

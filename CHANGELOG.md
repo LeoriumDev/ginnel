@@ -2,7 +2,7 @@
 
 The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). [COMPATIBILITY.md](COMPATIBILITY.md) explains the version numbers.
 
-## 0.2.0, not released yet
+## 0.2.0 - 2026-12-29
 
 ### Added
 

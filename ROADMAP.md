@@ -35,7 +35,7 @@ What each version contains, what it must pass, and what we promise not to break.
 **Released when**
 
 - [ ] Every check and every promise for these features passes
-- [ ] Fresh reviewers from Claude Code and Codex tried to break it, and confirmed problems are fixed
+- [ ] Fresh reviewers tried to break it, and confirmed problems are fixed
 - [x] The Git history starts clean, and a scan finds no personal data or keys
 
 ## 0.2: other people can install it

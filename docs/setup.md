@@ -70,7 +70,7 @@ It guesses which column is which, shows the first links and every line that cann
 
 Ginnel's names have no capital letters, "_" or full stops. Capital letters do not matter when a link is opened, but two names that differ only by them cannot both be added. Clicks from before are not imported. While Cloudflare saves the links, it can stop answering for a moment, so import at a quiet time.
 
-`npm run export` writes all your links and click counts as CSV into `backups/`.
+`npm run export` writes all your links and click counts as CSV into `backups/`. A cell that a spreadsheet would run as a formula gets a `'` in front, which the import takes away again.
 
 ## Good to know
 

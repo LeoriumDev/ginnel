@@ -13,6 +13,7 @@ import {
   readChanges,
   readTable,
   runSql,
+  visible,
 } from "./database.ts";
 import { readSettings } from "./settings-file.ts";
 import { tools } from "./tools.ts";
@@ -55,9 +56,9 @@ await main(async () => {
   );
 
   console.log("Columns:");
-  for (const [column, header] of Object.entries(used)) console.log(`  ${column}: "${header}"`);
-  if (unused.length > 0) console.log(`  not used: ${unused.join(", ")}`);
-  for (const { line, text: reason } of problems) console.log(`Line ${line}: ${reason}`);
+  for (const [column, header] of Object.entries(used)) console.log(visible(`  ${column}: "${header}"`));
+  if (unused.length > 0) console.log(visible(`  not used: ${unused.join(", ")}`));
+  for (const { line, text: reason } of problems) console.log(visible(`Line ${line}: ${reason}`));
   if (known.length > 0) console.log(`${known.length} links are here already.`);
   for (const link of good.slice(0, 5)) {
     console.log(`  /${link.name} → ${link.url}${link.state === "active" ? "" : ` (${link.state})`}`);

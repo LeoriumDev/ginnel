@@ -166,12 +166,16 @@ export async function save(file: string, text: string): Promise<void> {
   await writeFile(file, text, { flag: "wx", mode: 0o600 });
 }
 
+/** Signs in a file could clear the terminal or turn words around, and so hide what a person is asked to confirm. */
+export const visible = (text: string): string => text.replaceAll(/[\p{Cc}\p{Bidi_Control}]/gu, "\uFFFD");
+
 /** Shows a problem as one readable message instead of a stack trace. */
 export async function main(work: () => Promise<void>): Promise<void> {
   try {
     await work();
   } catch (error) {
-    console.error(error instanceof Error ? error.message : error);
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(message.split("\n").map(visible).join("\n"));
     process.exitCode = 1;
   }
 }

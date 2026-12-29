@@ -240,9 +240,13 @@ describe("the commands", () => {
     const [run2, folder] = [await project(), await mkdtemp(join(tmpdir(), "ginnel-files-"))];
     folders.push(folder);
     const file = join(folder, "links.csv");
-    await writeFile(file, "slug,url,comments\none,https://example.com/1,it's; 中文\na_b,https://example.com/\n");
+    await writeFile(
+      file,
+      "slug,url,comments\none,https://example.com/1,it's; 中文\na_b\x1b[2J\u202E,https://example.com/\n",
+    );
     const first = await run2("import", file, "--yes");
-    expect(first).toContain("Line 3: a_b: a name can only have");
+    // Nothing in the file reaches the terminal as a command to it.
+    expect(first).toContain("Line 3: a_b\uFFFD[2J\uFFFD: a name can only have");
     expect(first).toContain("Added and checked 1 links.");
 
     await writeFile(

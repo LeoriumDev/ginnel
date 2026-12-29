@@ -1,10 +1,11 @@
 CREATE TABLE restore_check (empty INTEGER NOT NULL CHECK (empty = 1));
 INSERT INTO restore_check SELECT NOT EXISTS (SELECT 1 FROM changes);
 DROP TABLE restore_check;
-INSERT INTO settings (key, value) VALUES ('statistics', 'basic') ON CONFLICT DO UPDATE SET value = excluded.value;
-INSERT INTO settings (key, value) VALUES ('time_zone', 'Asia/Taipei') ON CONFLICT DO UPDATE SET value = excluded.value;
+INSERT INTO settings (key, value) VALUES ('plan', 'paid') ON CONFLICT DO UPDATE SET value = excluded.value;
 INSERT INTO settings (key, value) VALUES ('random_length', '6') ON CONFLICT DO UPDATE SET value = excluded.value;
 INSERT INTO settings (key, value) VALUES ('search_engines', 'show') ON CONFLICT DO UPDATE SET value = excluded.value;
+INSERT INTO settings (key, value) VALUES ('statistics', 'basic') ON CONFLICT DO UPDATE SET value = excluded.value;
+INSERT INTO settings (key, value) VALUES ('time_zone', 'Asia/Taipei') ON CONFLICT DO UPDATE SET value = excluded.value;
 INSERT OR IGNORE INTO sources (name) VALUES ('discord');
 INSERT INTO changes (link_id, version, id, previous_id, name, url, note, state, pass, changed_by, changed_at) VALUES ('00000001-0000-4000-8000-000000000000', 1, '00000101-0000-4000-8000-000000000000', NULL, 'archbook', 'https://example.com/draft', '', 'active', 'utm', 'owner@example.com', '2026-12-01T08:00:00.000Z');
 INSERT INTO changes (link_id, version, id, previous_id, name, url, note, state, pass, changed_by, changed_at) VALUES ('00000002-0000-4000-8000-000000000000', 1, '00000201-0000-4000-8000-000000000000', NULL, 'docs/setup', 'https://docs.example.com/a%20b?lang=en#top', '', 'active', 'utm', 'owner@example.com', '2026-12-01T08:00:00.000Z');
