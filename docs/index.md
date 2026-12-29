@@ -16,7 +16,7 @@ Ginnel is a link shortener that you run yourself. It turns long addresses into s
 
 - **A printed link keeps working.** You can change where it leads and what it is called. The old name stays, and is never given to another link.
 - **Every change is kept.** A link's page shows its earlier names and destinations, with who changed them and when.
-- **It does not follow people.** It stores daily totals, not visits. You choose how much it counts, down to nothing. [Privacy](privacy.md) lists everything it stores.
+- **It does not follow people.** It stores totals, not visits. You choose how much it counts, down to nothing. [Privacy](privacy.md) lists everything it stores.
 
 ## Is it for you?
 

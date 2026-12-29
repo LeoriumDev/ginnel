@@ -6,8 +6,8 @@ What each version contains, what it must pass, and what we promise not to break.
 |---|---|---|
 | 0.1 | A small shortener that works, used on one real domain first | GitHub, marked "early" |
 | 0.2 | Other people can install it | GitHub, first version we tell people about |
-| 0.3 to 0.7 | The rest of stage 1, safety, developer tools, daily use, reports | GitHub |
-| 1.0.0 | Stable: the promises below hold | GitHub, documentation site |
+| 0.3 to 0.7 | The rest of stage 1, safety, developer tools, daily use, reports | GitHub, and a documentation site from 0.3 |
+| 1.0.0 | Stable: the promises below hold | GitHub, complete documentation site |
 | 1.x | Teams, redirect rules, plugins, apps | GitHub, one group at a time |
 
 [COMPATIBILITY.md](COMPATIBILITY.md) says what we promise not to break. The "never broken" list holds from 0.1.

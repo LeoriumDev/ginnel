@@ -31,7 +31,7 @@ Ginnel turns long addresses into short ones on a domain you own, such as `go.exa
 
 - **A printed link never breaks.** Rename a link and its old names keep working. A name is never given to another link, not even after you delete the first one.
 - **Nothing is lost.** Every change to a link's name, destination, note or state is kept, with who made it and when. The database itself refuses such a change without a history entry.
-- **Private by design.** No IP addresses, no cookies and no record of single visits. Only daily totals are stored, and you choose how detailed they are.
+- **Private by design.** No IP addresses, no cookies and no record of single visits. Only totals are stored, and you choose how detailed they are.
 - **Free to run.** One small Worker and one D1 database, on Cloudflare's free plan.
 
 ## Features

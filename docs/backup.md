@@ -13,12 +13,12 @@ It reads the whole database and writes one file into `backups/`, such as `backup
 | In the file | Not in the file |
 |---|---|
 | Every link with all its names and its whole history | `wrangler.jsonc`, with your addresses and the owners. Keep a copy of it too |
-| Collections, sources and settings | Your domain, and the login page in Cloudflare |
+| Collections, sources, settings and the design of the QR codes | Your domain, and the login page in Cloudflare |
 | All click counts, also the hours, systems, browsers and referring sites of the level Full | The estimate of today's requests |
 
 The file contains your notes, and the email address of everyone who changed a link on the admin page. Keep it private.
 
-`npm run export` is no replacement. Its three CSV files have no history and no old names.
+`npm run export` is no replacement. Its three CSV files have no history, and old names only where visits used them.
 
 ## Restore
 
@@ -54,4 +54,4 @@ Cloudflare keeps a [history of the database](https://developers.cloudflare.com/d
 
 A backup you never restored is only a hope. Try the restore once: do steps 1 and 2 of [the restore](#restore), **but not step 3**, which would switch your links to the practice database. Then put the old `database_name` and `database_id` back into `wrangler.jsonc`, and only then delete the new database.
 
-Restoring uses the same daily limit as your links. It writes about eight rows for each change and one for each click counter, and says how many before it starts. Above 50,000 it stops, unless you add `--paid`.
+Restoring uses the same daily limit as your links. It writes about eight rows for each change, two for each link in a collection, one for each click counter, and with the level Full one more for each link and day. It says how many before it starts. Above 50,000 it stops, unless you add `--paid`.

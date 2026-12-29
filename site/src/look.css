@@ -67,3 +67,10 @@ h3 {
     overflow-wrap: anywhere;
   }
 }
+/* On the narrowest phones, a table that scrolls sideways could not be reached with the keyboard. */
+@media (max-width: 25rem) {
+  .sl-markdown-content :is(th, td) {
+    padding-inline: 0.3rem;
+    font-size: 0.8125rem;
+  }
+}

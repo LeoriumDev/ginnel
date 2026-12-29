@@ -11,6 +11,6 @@ await main(async () => {
   await save(clicks, clicksToCsv(backup));
   await save(details, detailsToCsv(backup));
   console.log(
-    `Saved ${links}, ${clicks} and ${details}. They have no history and no old names, so they do not replace: npm run backup`,
+    `Saved ${links}, ${clicks} and ${details}. They have no history and not all old names, so they do not replace: npm run backup`,
   );
 });
