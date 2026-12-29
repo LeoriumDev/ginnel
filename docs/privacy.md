@@ -40,13 +40,13 @@ For each link and day, it also counts these four, only for people:
 | Browser | Safari | Chrome, Safari, Edge, Firefox, Opera, Samsung Internet, inside an app, or other, without a version |
 | Referring site | youtube.com | The hostname of the website with the link, if the browser names it. Never the rest of its address |
 
-Each of the four is added up on its own. The database knows that 3 clicks came at 14:00 and that 2 came from an iPhone, but not whether they are the same ones. That is why a link's page hides them while you filter by country, source or device.
+Each of the four is added up on its own. The database knows that 3 clicks came between 14:00 and 15:00 and that 2 came from an iPhone, but not whether they are the same ones. That is why a link's page hides them while you filter by country, source or device.
 
 **The referring site is the only text from outside.** A browser can claim any site, so a stranger can put the name of one into your statistics. It has to look like an ordinary hostname of at most 60 characters. Anything else is stored as "not recognized". So is every further site once a day already names very many. The admin page shows these names as text, never as links.
 
 ### On a link that is rarely opened
 
-**A count can still describe one visit.** If a link is opened once on a day, all numbers of that day are about that visit. With Basic they say, for example, "phone, Taiwan". With Full they add "14:00, iOS, Safari, youtube.com". If you gave the address to one person only, that is about this person.
+**A count can still describe one visit.** If a link is opened once on a day, all numbers of that day are about that visit. With Basic they say, for example, "phone, Taiwan". With Full they add "between 14:00 and 15:00, iOS, Safari, youtube.com". If you gave the address to one person only, that is about this person.
 
 ## Turn it off
 
