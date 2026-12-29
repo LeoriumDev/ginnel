@@ -58,8 +58,11 @@ describe("the level in the settings", () => {
     }
   });
 
-  test("says what it costs", async () => {
-    expect((await Page.open("/settings")).rows("Level")).toStrictEqual([
+  test("says what it costs on the free plan", async () => {
+    const page = await Page.open("/settings");
+    const paid = await page.press("Save settings", { plan: "Workers Paid" });
+    expect(() => paid.rows("Level")).toThrow("no table");
+    expect(page.rows("Level")).toStrictEqual([
       ["Basic", "1", "80,000"],
       ["Full", "2", "40,000"],
     ]);

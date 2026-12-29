@@ -93,28 +93,32 @@ export const SettingsPage: FC<{
             </span>
           </label>
           <p class="hint">{t.details.privacy()}</p>
-          <table class="plain costs">
-            <thead>
-              <tr>
-                <th>{t.details.level}</th>
-                <th class="number">{t.details.rows}</th>
-                <th class="number">{t.details.until}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>{t.settings.basic}</td>
-                <td class="number">1</td>
-                <td class="number">{t.format.number(FREE_COUNTED_REQUESTS)}</td>
-              </tr>
-              <tr>
-                <td>{t.details.full}</td>
-                <td class="number">2</td>
-                <td class="number">{t.format.number(FREE_COUNTED_REQUESTS / 2)}</td>
-              </tr>
-            </tbody>
-          </table>
-          <p class="hint">{t.details.costs(FREE_DAILY_REQUESTS, FREE_COUNTED_REQUESTS)}</p>
+          {plan === "free" && (
+            <>
+              <table class="plain costs">
+                <thead>
+                  <tr>
+                    <th>{t.details.level}</th>
+                    <th class="number">{t.details.rows}</th>
+                    <th class="number">{t.details.until}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>{t.settings.basic}</td>
+                    <td class="number">1</td>
+                    <td class="number">{t.format.number(FREE_COUNTED_REQUESTS)}</td>
+                  </tr>
+                  <tr>
+                    <td>{t.details.full}</td>
+                    <td class="number">2</td>
+                    <td class="number">{t.format.number(FREE_COUNTED_REQUESTS / 2)}</td>
+                  </tr>
+                </tbody>
+              </table>
+              <p class="hint">{t.details.costs(FREE_DAILY_REQUESTS, FREE_COUNTED_REQUESTS)}</p>
+            </>
+          )}
         </fieldset>
         <label>
           {t.settings.timeZone} <small>{t.settings.timeZoneHint}</small>
