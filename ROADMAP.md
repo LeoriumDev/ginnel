@@ -6,7 +6,7 @@ What each version contains, what it must pass, and what we promise not to break.
 |---|---|---|
 | 0.1 | A small shortener that works, used on one real domain first | GitHub, marked "early" |
 | 0.2 | Other people can install it | GitHub, first version we tell people about |
-| 0.3 to 0.6 | Safety, developer tools, daily use, reports | GitHub |
+| 0.3 to 0.7 | The rest of stage 1, safety, developer tools, daily use, reports | GitHub |
 | 1.0.0 | Stable: the promises below hold | GitHub, documentation site |
 | 1.x | Teams, redirect rules, plugins, apps | GitHub, one group at a time |
 
@@ -35,34 +35,34 @@ What each version contains, what it must pass, and what we promise not to break.
 **Released when**
 
 - [ ] Every check and every promise for these features passes
-- [ ] It ran one real domain for two weeks, and a restore was practised there
 - [ ] Fresh reviewers from Claude Code and Codex tried to break it, and confirmed problems are fixed
 - [x] The Git history starts clean, and a scan finds no personal data or keys
-- [ ] The maintainer can explain the redirect, link and login code
 
 ## 0.2: other people can install it
 
-**Features:** 6, 26, 31, 33, 45, 52, 75, 76, 79, and the rest of 28, 29, 44 and 51.
+**Features:** 6, 33, 45, 51, 52, 75, 79. In part: 29 (days, weeks and months).
+
+**Released when**
+
+- [ ] The rules of 0.1 pass again
+- [ ] Updating from 0.1 keeps every link and number
+
+## 0.3: the rest of stage 1
+
+**Features:** 26, 31, 76, and the rest of 28, 29 and 44.
 
 **Project files:** `CODE_OF_CONDUCT.md` ([Contributor Covenant](https://www.contributor-covenant.org/)), `SUPPORT.md`, issue forms for bugs and ideas, a pull request template, a Traditional Chinese `README`.
 
 **Documentation site, first pages:** what it is, install, first link, update, back up and restore, remove, privacy, limits and costs, problems and fixes.
 
-**Released when**
-
-- [ ] The rules of 0.1 pass again
-- [ ] Setup, update, restore and removal were followed word for word on an empty Cloudflare account
-- [ ] One person who did not build it installed it using only the guide
-- [ ] Updating from 0.1 keeps every link and number
-
-## 0.3 to 0.6: the rest of stage 2
+## 0.4 to 0.7: stage 2
 
 | Version | Theme | Features |
 |---|---|---|
-| 0.3 | Safety | 46, 47, 48, 49, 53 |
-| 0.4 | API, command line, MCP, AI skill, documentation for AI | 59, 60, 61, 62, 63 |
-| 0.5 | Daily work with links | 5, 7, 8, 9, 10, 11, 12, 13, 16 |
-| 0.6 | Sharing, reports, trying it out | 18, 36, 37, 38, 39, 70, 71, 78, 80 |
+| 0.4 | Safety | 46, 47, 48, 49, 53 |
+| 0.5 | API, command line, MCP, AI skill, documentation for AI | 59, 60, 61, 62, 63 |
+| 0.6 | Daily work with links | 5, 7, 8, 9, 10, 11, 12, 13, 16 |
+| 0.7 | Sharing, reports, trying it out | 18, 36, 37, 38, 39, 70, 71, 78, 80 |
 
 The API comes early, so its shape is tested by real use before 1.0.0 fixes it. Each version updates its documentation in the same change as the code.
 
@@ -93,6 +93,10 @@ No new features. First 1.0.0-rc.1, used for at least four weeks.
 **Released when**
 
 - [ ] Every promise and every compatibility check passes
+- [ ] It ran one real domain for two weeks, and a restore was practised there
+- [ ] Setup, update, restore and removal were followed word for word on an empty Cloudflare account
+- [ ] One person who did not build it installed it using only the guide
+- [ ] The maintainer can explain the redirect, link and login code
 - [ ] The contracts are written down, and nothing in them is marked "experimental" by accident
 - [ ] No known problem can break a link, lose data or let a stranger in
 - [ ] At least one installation run by someone else was updated from an earlier version and still works

@@ -17,14 +17,15 @@ const databases = import.meta.glob<string>("../compatibility/database-*.sql", {
   import: "default",
 });
 
+/** Written by 0.1 and 0.2 alike. */
+const EDIT = `INSERT INTO changes (link_id, version, id, previous_id, name, url, note, state, pass, changed_by, changed_at)
+      SELECT id, version + 1, '000001ff-0000-4000-8000-000000000000', change_id, name, 'https://example.com/edited', note,
+             state, pass, 'owner@example.com', '2026-12-24T00:00:00.000Z' FROM links WHERE name = 'arch'`;
+
 /** How many migrations each release had, and an edit of the link "arch" exactly as its program wrote it. */
 const RELEASES: Record<string, { migrations: number; edit: string }> = {
-  "0.1": {
-    migrations: 1,
-    edit: `INSERT INTO changes (link_id, version, id, previous_id, name, url, note, state, pass, changed_by, changed_at)
-      SELECT id, version + 1, '000001ff-0000-4000-8000-000000000000', change_id, name, 'https://example.com/edited', note,
-             state, pass, 'owner@example.com', '2026-12-24T00:00:00.000Z' FROM links WHERE name = 'arch'`,
-  },
+  "0.1": { migrations: 1, edit: EDIT },
+  "0.2": { migrations: 3, edit: EDIT },
 };
 
 const run = (sql: string) =>
@@ -64,7 +65,10 @@ test.each(Object.entries(RELEASES))("a database of %s can be updated and then ro
   // After a rollback the old program works with the new database.
   await env.DB.prepare("INSERT INTO collections SELECT id, 'Summer' FROM links WHERE name = 'arch'").run();
   await env.DB.prepare(old.edit).run();
-  expect(await env.DB.prepare("SELECT name FROM collections").first("name")).toBe("Summer");
+  const kept = env.DB.prepare(
+    "SELECT collections.name FROM collections JOIN links ON id = link_id WHERE links.name = 'arch'",
+  );
+  expect(await kept.first("name")).toBe("Summer");
   expect((await open("/arch")).headers.get("location")).toBe("https://example.com/edited");
 });
 
