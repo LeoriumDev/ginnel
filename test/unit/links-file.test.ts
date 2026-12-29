@@ -34,7 +34,7 @@ describe("CSV", () => {
     await fc.assert(
       fc.property(fc.array(fc.tuple(fc.constant("x"), value, value), { minLength: 1 }), (rows) => {
         // The first line decides about the separator, so it is a header as in a real file.
-        expect(cells(toCsv([["a", "b", "c"], ...rows]))).toEqual([["a", "b", "c"], ...rows]);
+        expect(cells(toCsv([["a", "b", "c"], ...rows]))).toStrictEqual([["a", "b", "c"], ...rows]);
       }),
     );
   });
@@ -46,16 +46,16 @@ describe("CSV", () => {
   });
 
   test("reads what other programs write, and knows the line of each row", () => {
-    expect(cells("a;b\n1;2,5\n")).toEqual([
+    expect(cells("a;b\n1;2,5\n")).toStrictEqual([
       ["a", "b"],
       ["1", "2,5"],
     ]);
-    expect(cells("a\tb\r\n1\t\r\n")).toEqual([
+    expect(cells("a\tb\r\n1\t\r\n")).toStrictEqual([
       ["a", "b"],
       ["1", ""],
     ]);
-    expect(cells("")).toEqual([]);
-    expect(parseCsv('a,b\n"one\ntwo",2\n\n,\n3,4').map((row) => row.line)).toEqual([1, 2, 6]);
+    expect(cells("")).toStrictEqual([]);
+    expect(parseCsv('a,b\n"one\ntwo",2\n\n,\n3,4').map((row) => row.line)).toStrictEqual([1, 2, 6]);
     expect(() => parseCsv('a,b\n1,"open')).toThrow("Line 2 has a quotation mark");
     expect(() => parseCsv('a,b\n1,"x"y')).toThrow("Line 2");
   });
@@ -89,15 +89,15 @@ describe("checking a file of links", () => {
     const { good, hosts } = check(
       "name,url\nbit.ly/a,a.com\nbit.ly/b,a.com\nnode.js/intro,a.com\nउदाहरण.भारत/c,a.com\nd,a.com",
     );
-    expect(good.map((link) => link.name)).toEqual(["a", "b", "intro", "c", "d"]);
-    expect(hosts).toEqual(["bit.ly/", "node.js/", "उदाहरण.भारत/"]);
+    expect(good.map((link) => link.name)).toStrictEqual(["a", "b", "intro", "c", "d"]);
+    expect(hosts).toStrictEqual(["bit.ly/", "node.js/", "उदाहरण.भारत/"]);
   });
 
   test("a person can name the columns, and learns which ones are not used", () => {
     const text = "Where,url,What\nhttps://example.com/,wrong,abc";
     expect(() => check(text)).toThrow('has: Where, url, What.\nName the right one, for example: --name "Where"');
     const { used, unused, good } = check(text, { name: "What", url: "Where" });
-    expect([used, unused]).toEqual([{ name: "What", url: "Where" }, ["url"]]);
+    expect([used, unused]).toStrictEqual([{ name: "What", url: "Where" }, ["url"]]);
     expect(good).toMatchObject([{ name: "abc", url: "https://example.com/" }]);
     expect(() => check(text, { name: "What", url: "Where", note: "Notes" })).toThrow("No column for the note");
   });
@@ -121,8 +121,8 @@ describe("checking a file of links", () => {
       "v1.0/notes,https://example.com/",
     ];
     const { good, problems } = check(rows.join("\n"));
-    expect(good.map((link) => link.name)).toEqual(["good"]);
-    expect(problems.map(({ line }) => line)).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+    expect(good.map((link) => link.name)).toStrictEqual(["good"]);
+    expect(problems.map(({ line }) => line)).toStrictEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
     expect(problems[0]?.text).toBe("(no name): it has no name");
     expect(problems.at(-2)?.text).toContain("line 2 has this name already");
     // Without its first part, it would become another link than the one that was printed.
@@ -141,8 +141,8 @@ describe("checking a file of links", () => {
     const text =
       "name,url\nnew,https://example.com/1\nold,https://example.com/1\ntwo,https://example.com/x\nfree,https://example.com/";
     const { good, known, problems } = check(text, {}, existing);
-    expect([good.map((link) => link.name), known]).toEqual([["free"], ["new"]]);
-    expect(problems.map(({ line }) => line)).toEqual([3, 4]);
+    expect([good.map((link) => link.name), known]).toStrictEqual([["free"], ["new"]]);
+    expect(problems.map(({ line }) => line)).toStrictEqual([3, 4]);
 
     const other = (values: object) =>
       check(
@@ -150,7 +150,7 @@ describe("checking a file of links", () => {
         {},
         existing.map((one) => Object.assign({}, one, values)),
       ).problems;
-    expect(other({ state: "deleted" })[0]).toEqual({
+    expect(other({ state: "deleted" })[0]).toStrictEqual({
       line: 2,
       text: "new: it is here already with another state, and stays as it is",
     });
@@ -161,8 +161,10 @@ describe("checking a file of links", () => {
   test("never opens a link that another tool has switched off", () => {
     const problems = (text: string) => check(text).problems.map((problem) => problem.text);
     expect(check("slug,url,Status\na,example.com,blocked").good).toMatchObject([{ state: "blocked" }]);
-    expect(problems("slug,url,Status\na,example.com,Archived")).toEqual(['a: the state "Archived" is not known']);
-    expect(problems('[{"slug":"a","url":"example.com","state":false}]')).toEqual(['a: the state "false" is not known']);
+    expect(problems("slug,url,Status\na,example.com,Archived")).toStrictEqual(['a: the state "Archived" is not known']);
+    expect(problems('[{"slug":"a","url":"example.com","state":false}]')).toStrictEqual([
+      'a: the state "false" is not known',
+    ]);
     expect(() => check("slug,url,state,Status\na,example.com,active,blocked")).toThrow("two columns for the state");
     expect(check("slug,url,state,Status\na,example.com,active,blocked", { state: "Status" }).good).toMatchObject([
       { state: "blocked" },
@@ -173,9 +175,9 @@ describe("checking a file of links", () => {
     const existing = [change("one", 1, "a", "https://example.com/")];
     const again = (text: string, name: string) => check(text, {}, existing, [{ link_id: "one", name }]);
     const [text, plain] = ["slug,url,folder\na,example.com,Summer", "slug,url\na,example.com"];
-    expect(again(text, "Summer").known).toEqual(["a"]);
-    expect(again(plain, "Summer").known).toEqual(["a"]);
-    expect(again(text, "Winter").problems).toEqual([
+    expect(again(text, "Summer").known).toStrictEqual(["a"]);
+    expect(again(plain, "Summer").known).toStrictEqual(["a"]);
+    expect(again(text, "Winter").problems).toStrictEqual([
       { line: 2, text: "a: it is here already with another collection, and stays as it is" },
     ]);
   });
@@ -183,11 +185,11 @@ describe("checking a file of links", () => {
   test("takes over folders, but not a name that is too long", () => {
     const { good, problems } = check(`slug,url,Folder\na,example.com, Summer \nb,example.com,${"x".repeat(51)}`);
     expect(good).toMatchObject([{ name: "a", collection: "Summer" }]);
-    expect(problems).toEqual([{ line: 3, text: "b: the name of the collection is longer than 50 characters" }]);
+    expect(problems).toStrictEqual([{ line: 3, text: "b: the name of the collection is longer than 50 characters" }]);
   });
 
   test("notices cells and letters that would be lost", () => {
-    expect(check("slug,url\nabc,https://example.com/a,b,c\ndef,https://example.com/,,").problems).toEqual([
+    expect(check("slug,url\nabc,https://example.com/a,b,c\ndef,https://example.com/,,").problems).toStrictEqual([
       {
         line: 2,
         text: "abc: the line has more cells than the first one. A comma needs quotation marks around its cell",
@@ -257,7 +259,21 @@ test("an export can be imported again, and a blocked link stays blocked", () => 
       collection: "Summer, sun",
     },
   ];
-  expect(check(linksToCsv(backup)).good).toEqual(wanted);
-  expect(cells(linksToCsv(backup))[1]?.slice(6)).toEqual(["7", "2026-12-01T00:00:00.000Z", "2026-12-02T00:00:00.000Z"]);
-  expect(cells(clicksToCsv(backup))[1]).toEqual(["2026-12-03", "new", "old", "qr", "person", "", "TW", "phone", "3"]);
+  expect(check(linksToCsv(backup)).good).toStrictEqual(wanted);
+  expect(cells(linksToCsv(backup))[1]?.slice(6)).toStrictEqual([
+    "7",
+    "2026-12-01T00:00:00.000Z",
+    "2026-12-02T00:00:00.000Z",
+  ]);
+  expect(cells(clicksToCsv(backup))[1]).toStrictEqual([
+    "2026-12-03",
+    "new",
+    "old",
+    "qr",
+    "person",
+    "",
+    "TW",
+    "phone",
+    "3",
+  ]);
 });

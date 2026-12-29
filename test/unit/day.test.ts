@@ -23,7 +23,7 @@ describe("days", () => {
     const days = ["2026-12-24T18:14:00Z", "2026-12-24T18:15:00Z"].map((moment) =>
       dayIn("Asia/Kathmandu", new Date(moment)),
     );
-    expect(days).toEqual(["2026-12-24", "2026-12-25"]);
+    expect(days).toStrictEqual(["2026-12-24", "2026-12-25"]);
     expect(made).toHaveBeenCalledTimes(1);
     made.mockRestore();
   });
@@ -41,7 +41,7 @@ describe("days", () => {
   });
 
   test("time zones are checked", () => {
-    expect(["Asia/Taipei", "UTC", "Mars/Base", "", "'; DROP"].map(isTimeZone)).toEqual([
+    expect(["Asia/Taipei", "UTC", "Mars/Base", "", "'; DROP"].map(isTimeZone)).toStrictEqual([
       true,
       true,
       false,

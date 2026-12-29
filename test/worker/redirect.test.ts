@@ -17,7 +17,7 @@ describe("opening a link", () => {
   test("redirects at once and is never stored by a browser", async () => {
     await create("arch", "https://example.com/book");
     const response = await open("/arch");
-    expect(answer(response)).toEqual([302, "https://example.com/book"]);
+    expect(answer(response)).toStrictEqual([302, "https://example.com/book"]);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(response.headers.get("x-robots-tag")).toBe("noindex");
     expect(response.headers.get("set-cookie")).toBeNull();
@@ -29,7 +29,7 @@ describe("opening a link", () => {
     const robots = async (path: string) => (await open(path)).headers.get("x-robots-tag");
     const form = { statistics: "basic", time_zone: "UTC", random_length: "6", plan: "free" };
     await adminPost("/settings", { ...form, search_engines: "show" });
-    expect([await robots("/arch"), await robots("/missing"), await robots("/blocked")]).toEqual([
+    expect([await robots("/arch"), await robots("/missing"), await robots("/blocked")]).toStrictEqual([
       null,
       "noindex",
       "noindex",
@@ -55,18 +55,18 @@ describe("opening a link", () => {
     const link = await create("old", "https://example.com/1");
     await edit(link, { name: "new", url: "https://example.com/2" });
     for (const path of ["/old", "/new", "/q/old", "/q/new"])
-      expect(answer(await open(path))).toEqual([302, "https://example.com/2"]);
+      expect(answer(await open(path))).toStrictEqual([302, "https://example.com/2"]);
   });
 
   test("an edit, a deletion and a block take effect on the next visit", async () => {
     const link = await create("arch", "https://example.com/1");
     await edit(link, { url: "https://example.com/2" });
-    expect(answer(await open("/arch"))).toEqual([302, "https://example.com/2"]);
+    expect(answer(await open("/arch"))).toStrictEqual([302, "https://example.com/2"]);
     await setState(await row(link.id), "deleted");
-    expect(answer(await open("/arch"))).toEqual([404, null]);
+    expect(answer(await open("/arch"))).toStrictEqual([404, null]);
     await setState(await row(link.id), "blocked");
     const blocked = await open("/arch");
-    expect(answer(blocked)).toEqual([410, null]);
+    expect(answer(blocked)).toStrictEqual([410, null]);
     expect(await blocked.text()).not.toContain("example.com");
     await setState(await row(link.id), "active");
     expect((await open("/arch")).status).toBe(302);
@@ -89,20 +89,20 @@ describe("opening a link", () => {
     await create("arch");
     for (const method of ["POST", "PUT", "DELETE", "OPTIONS"]) {
       const response = await send(new Request(`${GO}/arch`, { method, redirect: "manual" }));
-      expect([response.status, response.headers.get("allow")]).toEqual([405, "GET, HEAD"]);
+      expect([response.status, response.headers.get("allow")]).toStrictEqual([405, "GET, HEAD"]);
     }
     const head = await send(new Request(`${GO}/arch`, { method: "HEAD", redirect: "manual" }));
-    expect([head.status, await head.text()]).toEqual([302, ""]);
+    expect([head.status, await head.text()]).toStrictEqual([302, ""]);
   });
 
   test("a visitor cannot replace the owner's values", async () => {
     const link = await create("video", "https://youtube.com/watch?v=mine");
-    expect(answer(await open("/video?v=theirs&utm_source=x&other=1&tag=y"))).toEqual([
+    expect(answer(await open("/video?v=theirs&utm_source=x&other=1&tag=y"))).toStrictEqual([
       302,
       "https://youtube.com/watch?v=mine&utm_source=x",
     ]);
     await edit(link, { pass_all: "on" });
-    expect(answer(await open("/video?v=theirs&other=1&tag=y"))).toEqual([
+    expect(answer(await open("/video?v=theirs&other=1&tag=y"))).toStrictEqual([
       302,
       "https://youtube.com/watch?v=mine&other=1",
     ]);
@@ -124,7 +124,7 @@ describe("counting", () => {
     await edit(link, { name: "new" });
     await open("/q/new?tag=someone%40example.com", {}, { country: "JP" });
     await open("/new?tag=not-registered", { "user-agent": "Discordbot/2.0" });
-    expect(await clicks()).toEqual([
+    expect(await clicks()).toStrictEqual([
       {
         name: "new",
         via: "link",
@@ -173,7 +173,7 @@ describe("counting", () => {
     await send(new Request(`${GO}/arch`, { method: "HEAD", headers: { "user-agent": PHONE }, redirect: "manual" }));
     await adminPost("/settings", { statistics: "off", time_zone: "UTC", random_length: "6", plan: "free" });
     expect((await open("/arch")).status).toBe(302);
-    expect(await clicks()).toEqual([]);
+    expect(await clicks()).toStrictEqual([]);
   });
 
   test("nothing a visitor sends ends up in the database", async () => {
@@ -222,7 +222,7 @@ describe("counting", () => {
     await env.DB.prepare("INSERT INTO requests VALUES ('2026-12-24', 80000)").run();
     // In Taipei the 25th has already begun, but Cloudflare's limit still counts the 24th.
     await open("/arch", {}, { world: { now: () => new Date("2026-12-24T17:00:00Z") } });
-    expect(await clicks()).toEqual([]);
+    expect(await clicks()).toStrictEqual([]);
   });
 
   test("one in fifty requests is counted as fifty", async () => {
@@ -234,7 +234,7 @@ describe("counting", () => {
       await env.DB.prepare("SELECT day, count FROM requests")
         .all()
         .then((all) => all.results),
-    ).toEqual([{ day: "2026-12-24", count: 100 }]);
+    ).toStrictEqual([{ day: "2026-12-24", count: 100 }]);
   });
 });
 
@@ -253,14 +253,14 @@ describe("when something breaks", () => {
     await create("arch");
     const db = withFault(env.DB, "fails", /INSERT/);
     expect((await open("/arch", {}, { db, world: { random: () => 0 } })).status).toBe(302);
-    expect(await clicks()).toEqual([]);
+    expect(await clicks()).toStrictEqual([]);
   });
 
   test("damaged settings do not stop a redirect, and count nothing", async () => {
     await create("arch");
     await env.DB.prepare("DELETE FROM settings").run();
     expect((await open("/arch")).status).toBe(302);
-    expect(await clicks()).toEqual([]);
+    expect(await clicks()).toStrictEqual([]);
   });
 
   test("links work while the admin settings are wrong", async () => {
@@ -320,13 +320,13 @@ describe("when something breaks", () => {
     };
 
     test("says yes, also to HEAD", async () => {
-      expect(await health()).toEqual([200, '{"ok":true}']);
+      expect(await health()).toStrictEqual([200, '{"ok":true}']);
       const head = await send(new Request(`${GO}/_/health`, { method: "HEAD" }));
       expect(head.status).toBe(200);
     });
 
     test.each(["fails", "hangs"] as const)("notices a database that %s", async (fault) => {
-      expect(await health({ db: withFault(env.DB, fault) })).toEqual([503, '{"ok":false}']);
+      expect(await health({ db: withFault(env.DB, fault) })).toStrictEqual([503, '{"ok":false}']);
     });
 
     test.each([
@@ -337,12 +337,12 @@ describe("when something breaks", () => {
       "DELETE FROM settings",
     ])("notices: %s", async (sql) => {
       await env.DB.prepare(sql).run();
-      expect(await health()).toEqual([503, '{"ok":false}']);
+      expect(await health()).toStrictEqual([503, '{"ok":false}']);
     });
 
     test("accepts a newer database, so an older version can come back", async () => {
       await env.DB.prepare(`UPDATE settings SET value = '${SCHEMA + 1}' WHERE key = 'schema'`).run();
-      expect(await health()).toEqual([200, '{"ok":true}']);
+      expect(await health()).toStrictEqual([200, '{"ok":true}']);
     });
   });
 });

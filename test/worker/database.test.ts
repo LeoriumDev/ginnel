@@ -81,7 +81,7 @@ describe("the database refuses", () => {
   test.each(Object.entries(inserts))("%s", async (_, sql) => {
     const before = await everything();
     await expect(env.DB.prepare(sql("INSERT")).run()).rejects.toThrow("ginnel:");
-    expect(await everything()).toEqual(before);
+    expect(await everything()).toStrictEqual(before);
   });
 
   test("the same with the other ways to insert", async () => {
@@ -90,7 +90,7 @@ describe("the database refuses", () => {
       for (const verb of ["INSERT OR REPLACE", "INSERT OR IGNORE", "INSERT OR FAIL"])
         await expect(env.DB.prepare(sql(verb)).run(), `${what} (${verb})`).rejects.toThrow("ginnel:");
     }
-    expect(await everything()).toEqual(before);
+    expect(await everything()).toStrictEqual(before);
   });
 
   test.each([
@@ -108,7 +108,7 @@ describe("the database refuses", () => {
   ])("%s", async (sql) => {
     const before = await everything();
     await expect(env.DB.prepare(sql).run()).rejects.toThrow("ginnel:");
-    expect(await everything()).toEqual(before);
+    expect(await everything()).toStrictEqual(before);
   });
 });
 
@@ -116,17 +116,17 @@ test("the program knows every rule of the database", async () => {
   const { results } = await env.DB.prepare(
     "SELECT type || ' ' || name AS part FROM sqlite_master WHERE type = 'trigger' OR (type = 'table' AND name IN ('changes', 'links', 'names'))",
   ).all<{ part: string }>();
-  expect(results.map(({ part }) => part).toSorted()).toEqual(FOR_LINKS.toSorted());
+  expect(results.map(({ part }) => part).toSorted()).toStrictEqual(FOR_LINKS.toSorted());
 });
 
 test("every table is either in a backup or left out on purpose", async () => {
   const { results } = await env.DB.prepare(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT IN ('_cf_METADATA', '_cf_KV', 'd1_migrations', 'sqlite_sequence')",
   ).all<{ name: string }>();
-  expect(results.map((table) => table.name).toSorted()).toEqual([...Object.keys(TABLES), ...LEFT_OUT].toSorted());
+  expect(results.map((table) => table.name).toSorted()).toStrictEqual([...Object.keys(TABLES), ...LEFT_OUT].toSorted());
   for (const [table, { columns }] of Object.entries(TABLES)) {
     const info = await env.DB.prepare(`SELECT name FROM pragma_table_info('${table}')`).all<{ name: string }>();
-    expect(info.results.map((column) => column.name)).toEqual([...columns]);
+    expect(info.results.map((column) => column.name)).toStrictEqual([...columns]);
   }
 });
 
@@ -136,7 +136,7 @@ test("the rules hold even when ordinary checks are turned off", async () => {
   const before = await everything();
   await expect(run(change("INSERT", 1, 0, 104, null))).rejects.toThrow("ginnel:value");
   await expect(run(change("INSERT", 1, 4, 104, 103).replace("'me'", "''"))).rejects.toThrow("ginnel:value");
-  expect(await everything()).toEqual(before);
+  expect(await everything()).toStrictEqual(before);
 });
 
 test("the database and the program allow the same names", async () => {
@@ -159,7 +159,7 @@ test("checking a restored link reads as many rows as it has names, not their squ
     ),
   );
   const { meta, results } = await env.DB.prepare(`SELECT ${MISMATCHES} AS wrong`).all();
-  expect(results).toEqual([{ wrong: 0 }]);
+  expect(results).toStrictEqual([{ wrong: 0 }]);
   expect(meta.rows_read).toBeLessThan(names * 20);
 });
 
@@ -172,7 +172,7 @@ test("opening a link reads a fixed number of rows, however many links there are"
     ),
   );
   const plan = await env.DB.prepare(`EXPLAIN QUERY PLAN ${LOOKUP}`).bind("wanted").all<{ detail: string }>();
-  expect(plan.results.map((step) => step.detail).filter((step) => step.includes("SCAN"))).toEqual([]);
+  expect(plan.results.map((step) => step.detail).filter((step) => step.includes("SCAN"))).toStrictEqual([]);
   const { meta } = await env.DB.prepare(LOOKUP).bind("wanted").all();
   expect(meta.rows_read).toBeLessThan(10);
   expect(String(plan.results.map((step) => step.detail))).toContain("SEARCH n USING PRIMARY KEY");

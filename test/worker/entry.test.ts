@@ -32,7 +32,7 @@ test("a changed team is asked for its own keys at once", async () => {
     const request = new Request(`https://${env.ADMIN_HOST}/`, { headers: { "cf-access-jwt-assertion": token } });
     expect((await visit(request, { ACCESS_TEAM })).status).toBe(403);
   }
-  expect(asked).toEqual([
+  expect(asked).toStrictEqual([
     "https://first.cloudflareaccess.com/cdn-cgi/access/certs",
     "https://second.cloudflareaccess.com/cdn-cgi/access/certs",
   ]);
@@ -47,7 +47,7 @@ test("a slow database still answers with the link", async () => {
         const value: unknown = Reflect.get(target, key);
         if (typeof value !== "function") return value;
         return async (...args: unknown[]) => {
-          await new Promise((resolve) => setTimeout(resolve, 200));
+          await scheduler.wait(200);
           return Reflect.apply(value, target, args) as unknown;
         };
       },

@@ -58,7 +58,7 @@ describe("creating", () => {
     expect((await row(form.link_id)).name).toBe("cccccc");
     const always = { world: { randomBytes: (count: number) => new Uint8Array(count).fill(8) } };
     const refused = await adminPost("/links", newForm({ name: "" }), always);
-    expect([refused.status, (await refused.text()).includes("No free random name")]).toEqual([409, true]);
+    expect([refused.status, (await refused.text()).includes("No free random name")]).toStrictEqual([409, true]);
   });
 
   test.each([
@@ -97,7 +97,7 @@ describe("creating", () => {
       const [first, ...others] = answers.map((answer) => answer.headers.get("location") ?? "").toSorted();
       expect(first).toBe(`/links/${form.link_id}?done=created&change=${form.change_id}`);
       const again = name === "" ? "repeated" : "created";
-      expect(others).toEqual(Array(2).fill(`/links/${form.link_id}?done=${again}&change=${form.change_id}`));
+      expect(others).toStrictEqual(Array(2).fill(`/links/${form.link_id}?done=${again}&change=${form.change_id}`));
       expect(await history(form.link_id)).toHaveLength(1);
     }
   });
@@ -141,8 +141,8 @@ describe("creating", () => {
       by: "me",
       at: new Date(),
     };
-    expect(await saveChanges(env.DB, [{ ...change, values: old }])).toEqual({ ok: true });
-    expect(await saveChanges(env.DB, [{ ...change, values: old }])).toEqual({ ok: true });
+    expect(await saveChanges(env.DB, [{ ...change, values: old }])).toStrictEqual({ ok: true });
+    expect(await saveChanges(env.DB, [{ ...change, values: old }])).toStrictEqual({ ok: true });
     expect(await saveChanges(env.DB, [{ ...change, values: { ...old, [key]: other[key] } }])).toMatchObject({
       ok: false,
     });
@@ -176,7 +176,7 @@ describe("creating", () => {
       ["/settings", { statistics: "off" }],
     ] as [string, Record<string, string>][]) {
       const answer = await adminPost(path, fields);
-      expect([path, answer.status, (await answer.text()).includes("incomplete")]).toEqual([path, 400, true]);
+      expect([path, answer.status, (await answer.text()).includes("incomplete")]).toStrictEqual([path, 400, true]);
     }
     expect(await history(link.id)).toHaveLength(1);
   });
@@ -187,7 +187,7 @@ describe("editing", () => {
     const link = await create("one", "https://example.com/1");
     await edit(link, { url: "https://example.com/2", note: "why" }, { email: "second.owner@example.com" });
     await setState(await row(link.id), "blocked");
-    expect(await history(link.id)).toEqual([
+    expect(await history(link.id)).toStrictEqual([
       {
         version: 1,
         name: "one",
@@ -240,7 +240,10 @@ describe("editing", () => {
     const answers = await Promise.all(
       Array.from({ length: 10 }, (_, i) => edit(link, { url: `https://example.com/${i}` })),
     );
-    expect(answers.map((answer) => answer.status).toSorted((a, b) => a - b)).toEqual([303, ...Array(9).fill(409)]);
+    expect(answers.map((answer) => answer.status).toSorted((a, b) => a - b)).toStrictEqual([
+      303,
+      ...Array<number>(9).fill(409),
+    ]);
     expect(await history(link.id)).toHaveLength(2);
   });
 
@@ -271,7 +274,7 @@ describe("editing", () => {
     await edit(link, { note: "x", change_id });
     await setState(await row(link.id), "deleted");
     const again = await edit(link, { note: "x", change_id });
-    expect([again.status, (await again.text()).includes("This change was saved")]).toEqual([409, true]);
+    expect([again.status, (await again.text()).includes("This change was saved")]).toStrictEqual([409, true]);
   });
 
   test("the back button and new content do not look saved", async () => {
@@ -360,7 +363,7 @@ describe("several links at once", () => {
     expect(page).toContain("Delete 2 links?");
     expect((await row(links[0]!.id)).state).toBe("active");
     expect((await adminPost("/bulk/confirm", confirmForm(page))).status).toBe(303);
-    expect(await Promise.all(links.map(async (link) => (await row(link.id)).state))).toEqual([
+    expect(await Promise.all(links.map(async (link) => (await row(link.id)).state))).toStrictEqual([
       "deleted",
       "deleted",
       "active",
@@ -378,7 +381,7 @@ describe("several links at once", () => {
     ).text();
     await edit(two, { note: "new" });
     expect((await adminPost("/bulk/confirm", confirmForm(page))).status).toBe(409);
-    expect([(await row(one.id)).state, (await row(two.id)).state]).toEqual(["active", "active"]);
+    expect([(await row(one.id)).state, (await row(two.id)).state]).toStrictEqual(["active", "active"]);
   });
 
   test("an old list cannot bring back a link that was blocked since", async () => {
@@ -390,7 +393,7 @@ describe("several links at once", () => {
       ["action", "restore"],
       ["link", `${seen.id} ${seen.change_id}`],
     ]);
-    expect([ask.status, (await ask.text()).includes("changed or is gone")]).toEqual([409, true]);
+    expect([ask.status, (await ask.text()).includes("changed or is gone")]).toStrictEqual([409, true]);
     const now = await row(link.id);
     const page = await adminPost("/bulk", [
       ["action", "restore"],
@@ -476,13 +479,13 @@ describe("pages", () => {
           /name="link" value="[^"]+" aria-label="Select ([^"]+)"/g,
         ),
       ].map((match) => match[1]);
-    expect(await found("target")).toEqual(["second"]);
-    expect(await found("first")).toEqual(["second"]);
-    expect(await found("50%")).toEqual(["second"]);
-    expect(await found("%")).toEqual(["second"]);
-    expect(await found("nothing")).toEqual([]);
+    expect(await found("target")).toStrictEqual(["second"]);
+    expect(await found("first")).toStrictEqual(["second"]);
+    expect(await found("50%")).toStrictEqual(["second"]);
+    expect(await found("%")).toStrictEqual(["second"]);
+    expect(await found("nothing")).toStrictEqual([]);
     await create("cafe", "https://example.com/", { note: "CAFÉ Привет" });
-    for (const text of ["CAFÉ", "Привет", "caf"]) expect(await found(text), text).toEqual(["cafe"]);
+    for (const text of ["CAFÉ", "Привет", "caf"]) expect(await found(text), text).toStrictEqual(["cafe"]);
   });
 
   test("odd query values fall back instead of failing", async () => {
@@ -516,7 +519,7 @@ describe("pages", () => {
     const { results } = await env.DB.prepare(
       "SELECT value FROM settings WHERE key IN ('random_length', 'statistics') ORDER BY key",
     ).all();
-    expect(results).toEqual([{ value: "8" }, { value: "off" }]);
+    expect(results).toStrictEqual([{ value: "8" }, { value: "off" }]);
     const page = await (await adminGet("/settings")).text();
     expect(page).toContain('name="was_statistics" value="off"');
   });
@@ -540,7 +543,7 @@ describe("pages", () => {
       },
     } as unknown as D1Database;
     const statistics = await readStatistics(db, link.id, { from: undefined, today: "2026-12-24" });
-    expect([statistics.clicks, statistics.sources.length]).toEqual([2000, 10]);
+    expect([statistics.clicks, statistics.sources.length]).toStrictEqual([2000, 10]);
     expect(read / 2000).toBeLessThanOrEqual(5);
   });
 
@@ -559,14 +562,16 @@ describe("pages", () => {
     // A day that has not started yet exists after the time zone was moved west.
     await add(link.id, "2026-12-25", "person", "", 2);
     const week = ["18", "19", "20", "21", "22", "23", "24"].map((day) => `2026-12-${day}`);
-    expect(await countDays(env.DB, [link.id, other.id], week)).toEqual(new Map([[link.id, [1, 0, 0, 0, 50, 0, 6]]]));
+    expect(await countDays(env.DB, [link.id, other.id], week)).toStrictEqual(
+      new Map([[link.id, [1, 0, 0, 0, 50, 0, 6]]]),
+    );
 
     const page = await (await adminGet("/")).text();
     expect(
       [...page.matchAll(/<\/svg><span>([\d,]+)<\/span>/g)]
         .map((match) => match[1])
         .toSorted((a, b) => Number(a) - Number(b)),
-    ).toEqual(["0", "57"]);
+    ).toStrictEqual(["0", "57"]);
   });
 
   /** One click by a person. */
@@ -619,7 +624,7 @@ describe("pages", () => {
     expect(page).toContain("Page 1 of 2");
     const next = /href="([^"]*)">Next</.exec(page)?.[1]?.replaceAll("&amp;", "&") ?? "";
     expect(next).toBe("/?text=n&sort=name&page=2");
-    expect((await (await adminGet(next)).text()).match(/Select n\d+/g)).toEqual(["Select n9"]);
+    expect((await (await adminGet(next)).text()).match(/Select n\d+/g)).toStrictEqual(["Select n9"]);
   }, 30_000);
 
   test("a changed link moves to the top of “Last changed”", async () => {
@@ -630,9 +635,9 @@ describe("pages", () => {
       );
     const at = (hour: number) => ({ world: { now: () => new Date(`2026-12-25T0${hour}:00:00Z`) } });
     await edit(second, { note: "x" }, at(1));
-    expect(await order()).toEqual(["second", "first"]);
+    expect(await order()).toStrictEqual(["second", "first"]);
     await edit(first, { note: "x" }, at(2));
-    expect(await order()).toEqual(["first", "second"]);
+    expect(await order()).toStrictEqual(["first", "second"]);
   });
 
   test("the box for passing values on shows what is saved, so another edit keeps it", async () => {
@@ -658,11 +663,11 @@ describe("pages", () => {
   test("QR codes download under the link's name", async () => {
     const link = await create("docs/setup");
     const [svg, png] = [await adminGet(`/links/${link.id}/qr.svg`), await adminGet(`/links/${link.id}/qr.png`)];
-    expect([svg.headers.get("content-type"), svg.headers.get("content-disposition")]).toEqual([
+    expect([svg.headers.get("content-type"), svg.headers.get("content-disposition")]).toStrictEqual([
       "image/svg+xml",
       'attachment; filename="docs-setup-qr.svg"',
     ]);
-    expect([...new Uint8Array(await png.arrayBuffer()).slice(1, 4)]).toEqual([80, 78, 71]);
+    expect([...new Uint8Array(await png.arrayBuffer()).slice(1, 4)]).toStrictEqual([80, 78, 71]);
 
     // Reads the code the way a phone does, and opens what it says.
     const picture = await svg.text();
@@ -684,7 +689,7 @@ describe("pages", () => {
   test("links can be put into a collection, one or many, and taken out again", async () => {
     const [one, two, three] = [await create("one"), await create("two"), await create("three")];
     const saved = await adminPost(`/links/${one.id}/collection`, { collection: "  Summer & sun ", was: "" });
-    expect([saved.status, saved.headers.get("location")]).toEqual([
+    expect([saved.status, saved.headers.get("location")]).toStrictEqual([
       303,
       `/links/${one.id}?done=collection&change=${one.change_id}`,
     ]);
@@ -711,13 +716,13 @@ describe("pages", () => {
       [...(await (await adminGet(`/?sort=name&${query}`)).text()).matchAll(/aria-label="Select ([a-z]+)"/g)].map(
         (match) => match[1],
       );
-    expect(await names("collection=Winter")).toEqual(["one", "two"]);
-    expect(await names("collection=Winter&text=two")).toEqual(["two"]);
-    expect(await names("collection=Summer")).toEqual([]);
-    expect(await names("")).toEqual(["one", "three", "two"]);
+    expect(await names("collection=Winter")).toStrictEqual(["one", "two"]);
+    expect(await names("collection=Winter&text=two")).toStrictEqual(["two"]);
+    expect(await names("collection=Summer")).toStrictEqual([]);
+    expect(await names("")).toStrictEqual(["one", "three", "two"]);
 
     // The link itself did not change, so a form that is open in another tab can still be saved.
-    expect(await row(one.id)).toEqual(one);
+    expect(await row(one.id)).toStrictEqual(one);
     const now = async () =>
       (await env.DB.prepare("SELECT name FROM collections ORDER BY name").all()).results.map((found) => found["name"]);
     // An old form must not undo what was chosen since, not even for one link of many.
@@ -727,7 +732,7 @@ describe("pages", () => {
     expect((await move("Old", { [three.id]: "", [two.id]: "" })).status).toBe(409);
     expect((await move("Old", { [three.id]: "", nothing: "" })).status).toBe(400);
     expect((await move("Old", { [three.id]: "", "00000000-0000-4000-8000-00000000dead": "" })).status).toBe(409);
-    expect(await now()).toEqual(["Winter", "Winter"]);
+    expect(await now()).toStrictEqual(["Winter", "Winter"]);
     // Sending the same form twice is no conflict.
     expect((await move("Winter", { [one.id]: "Summer & sun", [two.id]: "" })).status).toBe(303);
 
@@ -735,33 +740,35 @@ describe("pages", () => {
       await move("x".repeat(51), { [three.id]: "" }),
       await adminPost(`/links/${three.id}/collection`, { collection: "x".repeat(51), was: "" }),
     ]) {
-      expect([answer.status, (await answer.text()).includes(`value="${"x".repeat(51)}"`)]).toEqual([400, true]);
+      expect([answer.status, (await answer.text()).includes(`value="${"x".repeat(51)}"`)]).toStrictEqual([400, true]);
     }
     await move("", { [one.id]: "Winter", [two.id]: "Winter" });
-    expect(await now()).toEqual([]);
+    expect(await now()).toStrictEqual([]);
     // Links from different collections would all move, so the page says that and suggests none.
     await move("Autumn", { [one.id]: "" });
     const mixed = await (await adminPost("/bulk", [["action", "collect"], ...chosen])).text();
     expect(mixed).toContain("These links are in different collections.");
     expect(mixed).toContain('name="collection" value=""');
     await move("a\n\tb", { [one.id]: "Autumn" });
-    expect(await now()).toEqual(["a b"]);
+    expect(await now()).toStrictEqual(["a b"]);
     await setState(three, "deleted");
     expect((await move("Bin", { [three.id]: "" })).headers.get("location")).toContain("state=deleted");
     await setState(await row(three.id), "active");
     await move("", { [three.id]: "Bin" });
     // Fifty characters, however many bytes they need.
     await move("🎁".repeat(50), { [three.id]: "" });
-    expect(await names(`collection=${"🎁".repeat(50)}`)).toEqual(["three"]);
+    expect(await names(`collection=${"🎁".repeat(50)}`)).toStrictEqual(["three"]);
   });
 
   test("the names of all collections are found without reading every link", async () => {
     for (const [index, name] of ["a", "b", "c"].entries()) {
       await setCollection(env.DB, [{ id: (await create(name)).id, was: "" }], index < 2 ? "Many" : "One");
     }
-    expect(await listCollections(env.DB)).toEqual(["Many", "One"]);
+    expect(await listCollections(env.DB)).toStrictEqual(["Many", "One"]);
     const plan = await env.DB.prepare(`EXPLAIN QUERY PLAN ${COLLECTIONS}`).all<{ detail: string }>();
-    expect(plan.results.map((step) => step.detail).filter((step) => step.includes("SCAN collections"))).toEqual([]);
+    expect(plan.results.map((step) => step.detail).filter((step) => step.includes("SCAN collections"))).toStrictEqual(
+      [],
+    );
   });
 
   describe("a link's clicks", () => {
@@ -926,9 +933,9 @@ describe("pages", () => {
     ).toBe(400);
     await adminPost("/sources", { name: "discord", action: "add" });
     await adminPost("/sources", { name: "discord", action: "add" });
-    expect((await env.DB.prepare("SELECT name FROM sources").all()).results).toEqual([{ name: "discord" }]);
+    expect((await env.DB.prepare("SELECT name FROM sources").all()).results).toStrictEqual([{ name: "discord" }]);
     await adminPost("/sources", { name: "discord", action: "remove" });
-    expect((await env.DB.prepare("SELECT name FROM sources").all()).results).toEqual([]);
+    expect((await env.DB.prepare("SELECT name FROM sources").all()).results).toStrictEqual([]);
   });
 
   test("a failing database shows an error page, not a crash", async () => {

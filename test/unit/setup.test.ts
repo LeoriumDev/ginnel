@@ -101,7 +101,9 @@ class World {
         if (key === undefined) throw new Error(`No answer for: ${question}`);
         return this.answers[key]!;
       }),
-    say: (text) => this.said.push(text),
+    say: (text) => {
+      this.said.push(text);
+    },
     wait: async () => undefined,
     fetch: async (address) =>
       this.step(address, () => {
@@ -220,7 +222,7 @@ describe("the setup", () => {
     const world = new World();
     world.migrates = false;
     await expect(world.setup()).rejects.toThrow("The tables were not changed");
-    expect(world.versions).toEqual([]);
+    expect(world.versions).toStrictEqual([]);
   });
 
   test("an older Ginnel works with the tables of a newer one", async () => {
@@ -275,7 +277,7 @@ describe("the setup", () => {
     const file = await settings();
     world.answers = {};
     await world.setup();
-    expect(world.done.filter((command) => !/whoami|list|execute/.test(command))).toEqual([
+    expect(world.done.filter((command) => !/whoami|list|execute/.test(command))).toStrictEqual([
       "wrangler d1 migrations apply DB --remote",
     ]);
     expect(world.versions).toHaveLength(1);
@@ -288,7 +290,7 @@ describe("the setup", () => {
     await expect(settings()).rejects.toThrow("ENOENT");
     const done = await finished();
     await done.setup({ check: true });
-    expect(done.done.filter((command) => !/whoami|list/.test(command))).toEqual([]);
+    expect(done.done.filter((command) => !/whoami|list/.test(command))).toStrictEqual([]);
     done.linkNeedsLogin = true;
     await expect(done.setup({ check: true })).rejects.toThrow("go.example.net asks visitors to log in");
     done.linkNeedsLogin = false;
@@ -327,7 +329,7 @@ describe("the setup", () => {
     await world.setup();
     expect(await settings()).toContain("33333333-3333-4333-8333-333333333333");
     expect(world.count("wrangler d1 create")).toBe(0);
-    expect(world.versions).toEqual([]);
+    expect(world.versions).toStrictEqual([]);
   });
 
   test("accepts owners that are kept as a secret, as 0.1 allowed", async () => {
@@ -370,7 +372,7 @@ describe("the setup", () => {
       return wrong[key ?? ""]?.shift() ?? ask(question);
     };
     await world.setup();
-    expect(Object.values(wrong).flat()).toEqual([]);
+    expect(Object.values(wrong).flat()).toStrictEqual([]);
     expect(asked.filter((question) => question.includes("address for your links"))).toHaveLength(4);
     expect(await settings()).toContain('"LINK_HOST": "go.example.net"');
   });
@@ -403,7 +405,7 @@ describe("the update", () => {
   test("makes a backup before anything changes", async () => {
     const world = await finished();
     await run(world);
-    expect(world.done).toEqual([
+    expect(world.done).toStrictEqual([
       "git status --porcelain --untracked-files=no",
       "wrangler deployments list --json",
       "node scripts/backup.ts",
@@ -420,7 +422,7 @@ describe("the update", () => {
   test("continues after an installation of the packages that was interrupted", async () => {
     const world = await finished();
     await run(world, { installed: () => false });
-    expect(world.done.slice(1, 3)).toEqual(["npm ci", "wrangler deployments list --json"]);
+    expect(world.done.slice(1, 3)).toStrictEqual(["npm ci", "wrangler deployments list --json"]);
   });
 
   test("names the version that worked, also after a second try", async () => {
@@ -471,7 +473,7 @@ describe("the update", () => {
     await expect(run(world)).rejects.toThrow("own files");
     world.tools.terminal = false;
     await expect(run(world)).rejects.toThrow("terminal");
-    expect(world.done).toEqual([]);
+    expect(world.done).toStrictEqual([]);
   });
 
   test("does not use up the free plan's daily limit", async () => {

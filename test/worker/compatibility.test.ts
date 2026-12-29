@@ -45,8 +45,8 @@ const answers = () =>
 
 test("every release left a backup file and a database here", () => {
   const files = Object.keys(RELEASES);
-  expect(Object.keys(backups)).toEqual(files.map((release) => `../compatibility/backup-${release}.json`));
-  expect(Object.keys(databases)).toEqual(files.map((release) => `../compatibility/database-${release}.sql`));
+  expect(Object.keys(backups)).toStrictEqual(files.map((release) => `../compatibility/backup-${release}.json`));
+  expect(Object.keys(databases)).toStrictEqual(files.map((release) => `../compatibility/database-${release}.sql`));
 });
 
 test("the program, the migrations and the database agree on the version", async () => {
@@ -60,7 +60,7 @@ test.each(Object.entries(RELEASES))("a database of %s can be updated and then ro
   await run(databases[`../compatibility/database-${release}.sql`]!);
   await applyD1Migrations(env.DB, env.MIGRATIONS);
 
-  expect(await answers()).toEqual(addresses);
+  expect(await answers()).toStrictEqual(addresses);
   expect((await open("/_/health")).status).toBe(200);
   // After a rollback the old program works with the new database.
   await env.DB.prepare("INSERT INTO collections SELECT id, 'Summer' FROM links WHERE name = 'arch'").run();
@@ -76,10 +76,10 @@ describe.each(Object.entries(backups))("%s", (_file, content) => {
   test("can still be restored, and every address answers as it always did", async () => {
     const backup = Backup.parse(content.default);
     await run(toSql(backup));
-    expect(await answers()).toEqual(addresses);
+    expect(await answers()).toStrictEqual(addresses);
 
     const saved = await env.DB.prepare("SELECT * FROM changes ORDER BY link_id, version").all();
-    expect(saved.results).toEqual(backup.changes);
+    expect(saved.results).toStrictEqual(backup.changes);
     const link = await row(backup.changes[0]!.link_id);
     expect(await (await adminGet(`/links/${link.id}?range=all`)).text()).toMatch(/<strong>\d+<\/strong> clicks/);
   });
@@ -91,18 +91,18 @@ test("the numbers of an old backup still mean the same", async () => {
   const { readStatistics } = await import("../../src/clicks/store.ts");
   const numbers = await readStatistics(env.DB, backup.clicks[0]!.link_id, { from: undefined, today: "2026-12-02" });
   expect(numbers.clicks).toBe(48);
-  expect(numbers.sources).toEqual([
+  expect(numbers.sources).toStrictEqual([
     { value: "discord", clicks: 40 },
     { value: "", clicks: 7 },
     { value: "?", clicks: 1 },
   ]);
-  expect(numbers.countries).toEqual([
+  expect(numbers.countries).toStrictEqual([
     { value: "TW", clicks: 47 },
     { value: "JP", clicks: 1 },
   ]);
-  expect(numbers.vias).toEqual([
+  expect(numbers.vias).toStrictEqual([
     { value: "link", clicks: 41 },
     { value: "qr", clicks: 7 },
   ]);
-  expect(numbers.others).toEqual([{ value: "bot", clicks: 2 }]);
+  expect(numbers.others).toStrictEqual([{ value: "bot", clicks: 2 }]);
 });

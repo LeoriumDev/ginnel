@@ -59,10 +59,10 @@ test("the SVG draws the same modules, with a margin of four", () => {
   for (const [, x, y, width] of toSvg(code).matchAll(/M(\d+) (\d+)h(\d+)v1/g)) {
     for (let i = 0; i < Number(width); i++) drawn[Number(y)]![Number(x) + i] = true;
   }
-  expect(drawn).toEqual(code.modules);
+  expect(drawn).toStrictEqual(code.modules);
   for (let i = 0; i < size; i++) {
     for (const edge of [0, 1, 2, 3, size - 4, size - 1])
-      expect([code.modules[edge]![i], code.modules[i]![edge]]).toEqual([false, false]);
+      expect([code.modules[edge]![i], code.modules[i]![edge]]).toStrictEqual([false, false]);
   }
   expect(code.smallestMillimeters).toBe(20);
   const long = makeCode(`https://go.example.com/q/${"a".repeat(100)}`);

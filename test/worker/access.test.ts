@@ -113,7 +113,7 @@ describe("the admin page", () => {
         expect(response.status, `${path} from ${origin}`).toBe(403);
       }
     }
-    expect(await row(link.id)).toEqual(link);
+    expect(await row(link.id)).toStrictEqual(link);
     // The same form from the admin page itself works, so the refusals above were about the origin.
     expect((await adminPost(...forms[1]!)).status).toBe(303);
   });
@@ -127,7 +127,7 @@ describe("the admin page", () => {
     ];
     for (const path of ["/", `/links/${link.id}`, `/links/${link.id}/qr.svg`, "/sources", "/settings", "/nothing"])
       answers.push(await adminGet(path));
-    expect(answers.map((response) => response.status)).toEqual([403, 400, 303, 200, 200, 200, 200, 200, 404]);
+    expect(answers.map((response) => response.status)).toStrictEqual([403, 400, 303, 200, 200, 200, 200, 200, 404]);
     for (const response of answers) {
       const policy = response.headers.get("content-security-policy") ?? "";
       expect(policy).toContain("default-src 'none'");

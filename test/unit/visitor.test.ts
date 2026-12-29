@@ -48,7 +48,7 @@ describe("who made a request", () => {
 
   test("kinds of device", () => {
     const devices = Object.fromEntries(Object.entries(agents).map(([key, agent]) => [key, deviceOf(from(agent))]));
-    expect(devices).toEqual({
+    expect(devices).toStrictEqual({
       iphone: "phone",
       android: "phone",
       androidTablet: "tablet",
@@ -65,7 +65,7 @@ describe("who made a request", () => {
 
 test("only well-formed countries are kept", () => {
   const country = (value: unknown) => countryOf({ cf: { country: value } } as unknown as Request);
-  expect(["TW", "T1", "XX", "A1", "tw", "<b>", "", "TWN", "xTW", undefined].map(country)).toEqual([
+  expect(["TW", "T1", "XX", "A1", "tw", "<b>", "", "TWN", "xTW", undefined].map(country)).toStrictEqual([
     "TW",
     "T1",
     "",

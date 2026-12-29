@@ -20,7 +20,7 @@ describe("names the owner types", () => {
     ["2026", "2026"],
     ["health", "health"],
     ["a/q", "a/q"],
-  ])("%j is stored as %j", (input, expected) => expect(parseName(input)).toEqual({ name: expected }));
+  ])("%j is stored as %j", (input, expected) => expect(parseName(input)).toStrictEqual({ name: expected }));
 
   test.each([
     ["", "empty"],
@@ -40,7 +40,7 @@ describe("names the owner types", () => {
     ["Q/x", "reserved"],
     ["cdn-cgi/trace", "reserved"],
     ["robots.txt", "characters"],
-  ])("%j is refused: %s", (input, problem) => expect(parseName(input)).toEqual({ problem }));
+  ])("%j is refused: %s", (input, problem) => expect(parseName(input)).toStrictEqual({ problem }));
 });
 
 describe("paths visitors open", () => {
@@ -70,7 +70,10 @@ describe("paths visitors open", () => {
         fc.boolean(),
         (value, end, capitals, qr) => {
           const path = new URL(`https://go.example${qr ? "/q/" : "/"}${value}${end}`).pathname;
-          expect(readPath(capitals ? path.toUpperCase() : path)).toEqual({ name: value, via: qr ? "qr" : "link" });
+          expect(readPath(capitals ? path.toUpperCase() : path)).toStrictEqual({
+            name: value,
+            via: qr ? "qr" : "link",
+          });
         },
       ),
     );
@@ -80,7 +83,7 @@ describe("paths visitors open", () => {
     await fc.assert(
       fc.property(fc.oneof(fc.string({ unit: "binary" }), fc.webPath()), (text) => {
         const found = readPath("/" + text);
-        if (found) expect(parseName(found.name)).toEqual({ name: found.name });
+        if (found) expect(parseName(found.name)).toStrictEqual({ name: found.name });
       }),
     );
   });
@@ -123,8 +126,8 @@ test("random names use every letter equally often and pass the rules", () => {
     counts.set(letter, (counts.get(letter) ?? 0) + 1);
   }
   expect([...counts.keys()].toSorted().join("")).toBe("23456789bcdfghjkmnpqrstvwxyz");
-  expect(new Set(counts.values())).toEqual(new Set([9]));
+  expect(new Set(counts.values())).toStrictEqual(new Set([9]));
   const value = randomName(8, bytes);
-  expect(parseName(value)).toEqual({ name: value });
+  expect(parseName(value)).toStrictEqual({ name: value });
   expect(value).toHaveLength(8);
 });

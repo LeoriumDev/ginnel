@@ -38,7 +38,9 @@ async function target(page: Page, name: string): Promise<[number, string | undef
 async function check(page: Page, javaScriptEnabled: boolean): Promise<void> {
   if (!javaScriptEnabled) return;
   // The contrast check skips single characters, and a small number would also hide a row that is too narrow.
-  await page.locator(".count").evaluateAll((counts) => counts.forEach((count) => (count.textContent = "1,234")));
+  await page.locator(".count").evaluateAll((counts) => {
+    for (const count of counts) count.textContent = "1,234";
+  });
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(
     violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.html).join(" | ")}`),
@@ -105,7 +107,7 @@ test("after the login ended, a form says so, keeps what was typed and can be sen
   const { origin, pathname } = new URL(page.url());
   const statistics = origin + pathname;
   // The browser reports the redirect it refused.
-  const refused = /Content Security Policy directive: "form-action 'self'"/;
+  const refused = `Content Security Policy directive: "form-action 'self'"`;
   await context.addCookies([{ name: "login", value: "ended", url: origin }]);
   await page.getByLabel("Leads to").fill("https://example.com/typed");
   await page.getByRole("button", { name: "Save changes" }).click();
@@ -152,8 +154,8 @@ test("after the login ended, a form says so, keeps what was typed and can be sen
     await expect(page).toHaveURL(/^http:\/\/login\.localhost:/);
     expect(asked).toBe(2);
   }
-  await expect.poll(() => problems.some((problem) => refused.test(problem))).toBe(true);
-  problems = problems.filter((problem) => !refused.test(problem));
+  await expect.poll(() => problems.some((problem) => problem.includes(refused))).toBe(true);
+  problems = problems.filter((problem) => !problem.includes(refused));
 });
 
 test("the form for a new link closes and keeps what was typed", async ({ page }) => {
@@ -345,8 +347,12 @@ test("pointing at log out does not log out, and long statistics are not loaded e
   if (javaScriptEnabled && !isMobile) {
     const loaded: string[] = [];
     const browser = await page.context().newCDPSession(page);
-    browser.on("Preload.prefetchStatusUpdated", ({ key }) => loaded.push(key.url));
-    browser.on("Preload.prerenderStatusUpdated", ({ key }) => loaded.push(key.url));
+    browser.on("Preload.prefetchStatusUpdated", ({ key }) => {
+      loaded.push(key.url);
+    });
+    browser.on("Preload.prerenderStatusUpdated", ({ key }) => {
+      loaded.push(key.url);
+    });
     await browser.send("Preload.enable");
     // The rules only run once per page, so it is opened again now that they are watched.
     await page.reload();
@@ -407,7 +413,7 @@ test("light and dark can be switched, and the choice stays", async ({ page, cont
   // Notes the choice at the moment the page's body appears, which is before anything can be drawn.
   await page.addInitScript(() => {
     new MutationObserver((_changes, observer) => {
-      if (!document.body) return;
+      if (document.querySelector("body") === null) return;
       observer.disconnect();
       Reflect.set(window, "early", document.documentElement.dataset["theme"]);
     }).observe(document, { childList: true, subtree: true });

@@ -76,8 +76,8 @@ describe("restoring", () => {
         const saved = db.prepare("SELECT hex(note) AS note FROM changes WHERE version = 1 ORDER BY link_id").all() as {
           note: string;
         }[];
-        expect(saved.map((row) => Buffer.from(row.note, "hex").toString("utf8"))).toEqual(notes);
-        expect(db.prepare("SELECT count(*) AS n FROM links").get()).toEqual({ n: notes.length });
+        expect(saved.map((row) => Buffer.from(row.note, "hex").toString("utf8"))).toStrictEqual(notes);
+        expect({ ...db.prepare("SELECT count(*) AS n FROM links").get() }).toStrictEqual({ n: notes.length });
         db.close();
       }),
     );
@@ -90,14 +90,15 @@ describe("restoring", () => {
     // D1 runs a file as one transaction, which SQLite needs to be told.
     expect(() => db.exec(`BEGIN; ${toSql(sample(["other", "second"]))} COMMIT;`)).toThrow("CHECK");
     db.exec("ROLLBACK");
-    expect(db.prepare("SELECT * FROM changes").all()).toEqual(before);
+    expect(db.prepare("SELECT * FROM changes").all()).toStrictEqual(before);
   });
 
   test("accepts the changes in any order", () => {
     const backup = sample(["a", "b"], true);
     const db = empty();
     db.exec(toSql({ ...backup, changes: backup.changes.toReversed() }));
-    expect(db.prepare("SELECT name, version FROM links ORDER BY name").all()).toEqual([
+    const links = db.prepare("SELECT name, version FROM links ORDER BY name").all();
+    expect(links.map(({ name, version }) => ({ name, version }))).toStrictEqual([
       { name: "new-1", version: 2 },
       { name: "new-2", version: 2 },
     ]);
@@ -134,28 +135,26 @@ test("a damaged or foreign file is refused before anything is written", () => {
 test("a backup from before collections can still be read", () => {
   const { collections, ...old } = sample(["a"]);
   expect(collections).toHaveLength(1);
-  expect(Backup.parse(old).collections).toEqual([]);
+  expect(Backup.parse(old).collections).toStrictEqual([]);
 });
 
 test("the comparison names missing, changed and new links", () => {
   const [old, now] = [sample(["a", "b"]), sample(["a", "b", "c"], true)];
   now.changes = now.changes.filter((change) => change.link_id !== id(2));
-  expect(compare(old, now).map(({ name, what }) => [name, what])).toEqual([
+  expect(compare(old, now).map(({ name, what }) => [name, what])).toStrictEqual([
     ["n1", "different now"],
     ["n2", "missing now"],
     ["new-3", "new"],
   ]);
-  expect(compare(old, structuredClone(old))).toEqual([]);
+  expect(compare(old, structuredClone(old))).toStrictEqual([]);
 
   // Going back in time also loses names, although the link itself looks the same as before.
   const change = old.changes[0]!;
   const menu = (version: number, name: string) => ({ ...change, version, id: id(version), name });
   const full = { ...old, changes: [menu(1, "menu"), menu(2, "summer"), menu(3, "menu")] };
   const [difference] = compare(full, { ...full, changes: full.changes.slice(0, 1) });
-  expect(difference).toMatchObject({
-    what: "different now",
-    before: expect.stringContaining("active, /menu, https://example.com/1, also /summer"),
-  });
+  expect(difference?.what).toBe("different now");
+  expect(difference?.before).toContain("active, /menu, https://example.com/1, also /summer");
   expect(difference?.now).toContain("without 2 of its earlier changes");
 
   expect(compare(full, { ...full, changes: full.changes.slice(0, 2) })[0]?.now).toContain("without 1 of");
@@ -168,17 +167,15 @@ test("the comparison names missing, changed and new links", () => {
 
   // A link that lost its collection. A file from 0.1 has none, which says nothing.
   const collected = { ...old, collections: [{ link_id: change.link_id, name: "Summer" }] };
-  expect(compare(collected, { ...old, collections: [] })).toMatchObject([
-    {
-      before: expect.stringMatching(/^active, \/n1, .*, in the collection "Summer"$/),
-      now: expect.stringMatching(/, in no collection$/),
-    },
-  ]);
-  expect(compare({ ...old, collections: [] }, collected)).toEqual([]);
+  const [lost, ...others] = compare(collected, { ...old, collections: [] });
+  expect(lost?.before).toMatch(/^active, \/n1, .*, in the collection "Summer"$/);
+  expect(lost?.now).toMatch(/, in no collection$/);
+  expect(others).toStrictEqual([]);
+  expect(compare({ ...old, collections: [] }, collected)).toStrictEqual([]);
 
   const passing = { ...old, changes: [{ ...change, note: 'a "b"', pass: "all" as const }] };
   const plain = { ...old, changes: [{ ...change, note: "" }] };
-  expect(compare(plain, passing)).toEqual([
+  expect(compare(plain, passing)).toStrictEqual([
     {
       name: "n1",
       what: "different now",
@@ -267,7 +264,7 @@ describe("the commands", () => {
     folders.push(links!, clicks!);
     const rows = (await readFile(links!, "utf8")).split("\r\n");
     expect(rows[3]?.split(",")[5]).toBe("Summer");
-    expect(rows.slice(1).map((row) => row.split(",").slice(0, 3))).toEqual([
+    expect(rows.slice(1).map((row) => row.split(",").slice(0, 3))).toStrictEqual([
       ["one", "https://example.com/1", "it's; 中文"].map((cell) => (cell.includes(";") ? `"${cell}"` : cell)),
       ["one/more", "https://example.com/", ""],
       ["two", "https://example.com/2", ""],
@@ -355,7 +352,7 @@ describe("the commands", () => {
     const links = backup.changes.map((change) => change.link_id);
     expect(links.length).toBeGreaterThan(2);
     expect(backup.clicks.length).toBeGreaterThan(0);
-    expect(backup.clicks.filter((click) => !links.includes(click.link_id))).toEqual([]);
+    expect(backup.clicks.filter((click) => !links.includes(click.link_id))).toStrictEqual([]);
     expect(() => empty().exec(toSql(backup))).not.toThrow();
   }, 180_000);
 
@@ -375,7 +372,10 @@ describe("the commands", () => {
     await writeFile(original, JSON.stringify(backup));
     expect(await first("restore", original)).toContain("Restored and checked 8 changes and 5104 click counts");
     await first("backup", again);
-    expect({ ...JSON.parse(await readFile(again, "utf8")), created_at: "" }).toEqual({ ...backup, created_at: "" });
+    expect({ ...JSON.parse(await readFile(again, "utf8")), created_at: "" }).toStrictEqual({
+      ...backup,
+      created_at: "",
+    });
     expect(await first("compare", original)).toContain("Every link is the same");
     const without = join(folder, "without.json");
     const others = <T extends { link_id: string }>(rows: T[]) => rows.filter((row) => row.link_id !== id(1));
@@ -383,7 +383,7 @@ describe("the commands", () => {
       without,
       JSON.stringify({ ...backup, changes: others(backup.changes), clicks: others(backup.clicks) }),
     );
-    expect(await first("compare", without)).toMatch(/^\/new-1: new\n  now: /);
+    expect(await first("compare", without)).toMatch(/^\/new-1: new\n {2}now: /);
     await expect(first("restore", original)).rejects.toThrow("already has links");
 
     await expect(first("backup", again)).rejects.toThrow("EEXIST");

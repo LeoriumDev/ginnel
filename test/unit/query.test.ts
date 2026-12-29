@@ -62,7 +62,7 @@ describe("values a visitor adds", () => {
         (url, pairs, raw, pass) => {
           const destination = new URL(url).href;
           for (const query of [
-            new URL("https://x.example/?" + new URLSearchParams(pairs)).search,
+            new URL(`https://x.example/?${new URLSearchParams(pairs).toString()}`).search,
             new URL("https://x.example/?" + raw).search,
           ]) {
             const result = addQuery(destination, query, pass);
