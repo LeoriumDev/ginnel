@@ -43,7 +43,7 @@ owner ────▶ admin.example.com ─▶ Access ─▶ Worker (checks the 
 All codes share one design: two colors and an image, in one row of `qr_design`. It only changes how a code looks, never the address inside, so printed codes keep working.
 
 - **Scanning comes first.** The contrast is at least 7:1, dark on light. The image covers at most a quarter of the width, and the code can repair what is hidden. Images with rings are refused, because scanners look for such rings in the corners of a code.
-- **The image** is made small by the browser and checked again by the Worker, which keeps only its size and pixels. It never sees an SVG.
+- **The image** is made small by the browser and checked again by the Worker, which keeps only its size and pixels. It takes no SVG.
 - **A PNG with the image** is drawn by the browser, because that takes more computing time than the free plan allows. Without JavaScript, a PNG has only the colors. The SVG is always complete.
 
 ## Statistics

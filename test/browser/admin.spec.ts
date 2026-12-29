@@ -1,5 +1,9 @@
+import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { type Page, expect, test } from "@playwright/test";
+import { cleanImage, readPixels } from "../../src/qr/image.ts";
+import { drawPng } from "../support/png.ts";
+import { scan } from "../support/scan.ts";
 
 let problems: string[];
 
@@ -540,5 +544,162 @@ test.describe("in Chinese", () => {
       await page.goto(address);
       await check(page, javaScriptEnabled);
     }
+  });
+});
+
+/** An SVG without a size, wider than high, with a script that must not run. */
+const LOGO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10"><script>alert(1)</script>
+  <rect width="10" height="10" fill="#c83c00"/><rect x="10" width="10" height="10" fill="#0a5a28"/></svg>`;
+const file = (name: string, mimeType: string, content: string | Buffer) => ({
+  name,
+  mimeType,
+  buffer: Buffer.from(content),
+});
+
+/** A picture as the browser shows it, 400 pixels wide, and how wide it really is. */
+const see = async (page: Page, address: string) => {
+  const { natural, data } = await page.evaluate(async (src) => {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [400, 400];
+    const pen = canvas.getContext("2d")!;
+    pen.drawImage(image, 0, 0, 400, 400);
+    return { natural: image.naturalWidth, data: [...pen.getImageData(0, 0, 400, 400).data] };
+  }, address);
+  return { natural, picture: { width: 400, height: 400, data: new Uint8ClampedArray(data) } };
+};
+
+/** Goes from a chosen file to the downloaded PNG, and back to plain black. */
+async function design(page: Page, javaScriptEnabled: boolean): Promise<void> {
+  const ready = await drawPng(64, 64, (x) => (x < 32 ? [200, 60, 0] : [10, 90, 40]));
+  const name = unique();
+  await create(page, name, "https://example.com/");
+  const link = page.url();
+  await page.getByRole("link", { name: "Change how all codes look" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("QR code design");
+  // A run that stopped halfway leaves its design behind.
+  const reset = page.getByRole("button", { name: "Back to plain black" });
+  if (await reset.isVisible()) await reset.click();
+  await expect(reset).toBeHidden();
+  await check(page, javaScriptEnabled);
+  const preview = page.getByRole("img", { name: "An example code with this design" });
+  const saved = await preview.getAttribute("src");
+  await page.getByLabel("Squares").fill("#102040");
+  await page.getByLabel("Background").fill("#fdf3e0");
+
+  const chooser = page.getByLabel("Image in the middle");
+  if (!javaScriptEnabled) {
+    await expect(page.getByText("the image has to be a PNG of at most 128 × 128 pixels")).toBeVisible();
+    await chooser.setInputFiles(file("logo.svg", "image/svg+xml", LOGO));
+    await page.getByRole("button", { name: "Save design" }).click();
+    await expect(page.getByRole("alert")).toContainText("Not saved. The image file is not a PNG.");
+    await expect(page.getByLabel("Squares")).toHaveValue("#102040");
+    await chooser.setInputFiles(file("logo.png", "image/png", Buffer.from(ready)));
+  } else {
+    await expect(page.getByText("JavaScript is off")).toHaveCount(2);
+    for (const words of await page.getByText("JavaScript is off").all()) await expect(words).toBeHidden();
+    const shown = async () => decodeURIComponent((await preview.getAttribute("src")) ?? "");
+    expect(await shown()).not.toBe(decodeURIComponent(saved ?? ""));
+    await expect.poll(shown).toMatch(/fill="#fdf3e0".* fill="#102040"/);
+
+    await chooser.setInputFiles(file("text.png", "image/png", "no image"));
+    const words = () => chooser.evaluate((field: HTMLInputElement) => field.validationMessage);
+    await expect.poll(words).toContain("cannot be opened as an image");
+    expect(await shown()).not.toContain("<image");
+
+    await chooser.setInputFiles(file("logo.svg", "image/svg+xml", LOGO));
+    await expect.poll(shown).toContain("<image");
+    expect(await words()).toBe("");
+    await expect(page.getByLabel("No image")).not.toBeChecked();
+    // Ticking the box takes the file away, and unticking it does not bring it back.
+    await page.getByLabel("No image").check();
+    expect(await shown()).not.toContain("<image");
+    await expect(chooser).toHaveValue("");
+    await chooser.setInputFiles(file("logo.svg", "image/svg+xml", LOGO));
+    await expect.poll(shown).toContain("<image");
+    const seen = await scan((await see(page, (await preview.getAttribute("src")) ?? "")).picture);
+    expect(Object.values(seen)).toContain("https://go.localhost/q/");
+
+    // The PNG that is sent, read by our own decoder: 128 pixels, with free space above and below the logo.
+    const sent = await page.locator('input[name="image"]').inputValue();
+    const { image } = await cleanImage(Buffer.from(sent, "base64"));
+    const drawn = await readPixels(image ?? "");
+    expect([drawn.width, drawn.height]).toEqual([128, 128]);
+    const at = (x: number, y: number) => [...drawn.data.subarray((y * 128 + x) * 4, (y * 128 + x) * 4 + 4)];
+    expect([at(30, 64), at(98, 64)]).toEqual([
+      [200, 60, 0, 255],
+      [10, 90, 40, 255],
+    ]);
+    expect([at(64, 10)[3], at(64, 118)[3]]).toEqual([0, 0]);
+  }
+  await page.getByRole("button", { name: "Save design" }).click();
+  await expect(page.getByRole("status")).toContainText("Changes saved.");
+  await expect(page.getByLabel("Squares")).toHaveValue("#102040");
+  await expect(page.getByLabel("No image")).not.toBeChecked();
+  await check(page, javaScriptEnabled);
+
+  await page.goto(link);
+  const code = page.getByRole("img", { name: /^QR code for/ });
+  await expect.poll(() => code.evaluate((picture: HTMLImageElement) => picture.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.getByText("This PNG has the colors but not the image.")).toBeVisible({
+    visible: !javaScriptEnabled,
+  });
+  await check(page, javaScriptEnabled);
+  for (const button of ["PNG", "Plain PNG"]) {
+    const waiting = page.waitForEvent("download");
+    await page.getByRole("link", { name: button, exact: true }).click();
+    const download = await waiting;
+    expect(download.suggestedFilename()).toBe(`${name}-qr.png`);
+    const bytes = await readFile(await download.path());
+    if (!javaScriptEnabled) continue;
+    const { natural, picture } = await see(page, `data:image/png;base64,${bytes.toString("base64")}`);
+    expect(natural).toBeGreaterThanOrEqual(1000);
+    const address = `https://go.localhost/q/${name}`;
+    expect(await scan(picture), button).toEqual({ qr: address, jsqr: address, zxing: address });
+    const color = (place: number) => [...picture.data.subarray(place * 4, place * 4 + 3)];
+    if (button === "PNG") {
+      expect(color(200 * 400 + 190)).toEqual([200, 60, 0]);
+      expect(color(0)).toEqual([253, 243, 224]);
+    } else expect(color(0)).toEqual([255, 255, 255]);
+  }
+
+  await page.goto("/qr");
+  await reset.click();
+  await expect(page.getByRole("status")).toContainText("Changes saved.");
+  await expect(page.getByLabel("Squares")).toHaveValue("#000000");
+  await expect(page.getByLabel("No image")).toBeChecked();
+}
+
+// All links share one design, so only one of the setups saves any, and one test after the other.
+test.describe("the design of the QR codes", () => {
+  test.describe.configure({ mode: "serial" });
+  for (const [where, options] of Object.entries({
+    "on a wide screen": {},
+    "on a phone": { viewport: { width: 320, height: 700 } },
+    "without JavaScript": { javaScriptEnabled: false },
+  })) {
+    test.describe(where, () => {
+      test.use(options);
+      test("two colors and an image", async ({ page, javaScriptEnabled }) => {
+        test.skip(test.info().project.name !== "desktop", "Another setup does this.");
+        test.setTimeout(60_000);
+        await design(page, javaScriptEnabled);
+      });
+    });
+  }
+});
+
+test.describe("in Chinese, the page for the design", () => {
+  test.use({ locale: "zh-TW" });
+  test("fits, also after a mistake", async ({ page, javaScriptEnabled }) => {
+    await page.goto("/qr");
+    await check(page, javaScriptEnabled);
+    await page.getByLabel("圖案").fill("#eeeeee");
+    await page.getByRole("button", { name: "儲存設計" }).click();
+    await expect(page.getByRole("alert")).toContainText("沒有儲存。兩個顏色太接近了");
+    await expect(page.getByLabel("圖案")).toHaveValue("#eeeeee");
+    await check(page, javaScriptEnabled);
   });
 });
