@@ -14,11 +14,11 @@ It reads the whole database and writes one file into `backups/`, such as `backup
 |---|---|
 | Every link with all its names and its whole history | `wrangler.jsonc`, with your addresses and the owners. Keep a copy of it too |
 | Collections, sources and settings | Your domain, and the login page in Cloudflare |
-| All click counts | The estimate of today's requests |
+| All click counts, also the hours, systems, browsers and referring sites of the level Full | The estimate of today's requests |
 
 The file contains your notes, and the email address of everyone who changed a link on the admin page. Keep it private.
 
-`npm run export` is no replacement. Its CSV files have no history and no old names.
+`npm run export` is no replacement. Its three CSV files have no history and no old names.
 
 ## Restore
 

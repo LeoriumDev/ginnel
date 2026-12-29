@@ -48,7 +48,7 @@ npm run setup -- --check
 | `https://admin.example.com` in a private window | Cloudflare's login page. **If you see anything else, stop and check step 2** |
 | `https://admin.example.com` after logging in | The list of links |
 
-If your account has the Workers Paid plan, choose it under **Settings** on the admin page. Otherwise Ginnel stops counting clicks on very busy days, to stay below the free plan's limit.
+If your account has the Workers Paid plan, choose it under **Settings** on the admin page. Otherwise Ginnel stops counting clicks on very busy days, to stay below the free plan's [limit](limits.md#cloudflares-daily-limits).
 
 [Create a link](first-link.md), open it, and see its click on the link's page. Then make a first backup:
 
@@ -70,7 +70,7 @@ It guesses which column is which, shows the first links and every line that cann
 
 Ginnel's names have no capital letters, "_" or full stops. Capital letters do not matter when a link is opened, but two names that differ only by them cannot both be added. Clicks from before are not imported. While Cloudflare saves the links, it can stop answering for a moment, so import at a quiet time.
 
-`npm run export` writes all your links and click counts as CSV into `backups/`. A cell that a spreadsheet would run as a formula gets a `'` in front, which the import takes away again, also in files of other tools.
+`npm run export` writes three CSV files into `backups/`: your links, the click counts, and the hours, systems, browsers and referring sites of the level Full. A cell that a spreadsheet would run as a formula gets a `'` in front, which the import takes away again, also in files of other tools.
 
 ## Good to know
 

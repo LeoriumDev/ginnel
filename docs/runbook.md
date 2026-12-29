@@ -28,6 +28,13 @@ Take the version that worked last from the list. Without one, Wrangler takes the
 
 **It also brings back the old settings**: the `database_id` and `OWNER_EMAILS` of that version. If you changed one of them since, do not use it. Get the old code with `git checkout <version>` and `npm ci` instead, and run `npm run deploy`, which uses your current `wrangler.jsonc`. Before the next update, run `git checkout main`.
 
+### Back to 0.2 with the level "Full"
+
+0.2 does not know this level. It counts like Basic, and your links and numbers stay. Two things need care:
+
+- **On the free plan, the same day can become too much for the database.** Full writes two rows per click, but 0.2 believes it was one and goes on counting. If there were more than about 15,000 requests today, choose **Off** under **Settings → Statistics** until midnight UTC, before or after going back. Otherwise all links could stop.
+- **Full can come back by itself.** 0.2 leaves this choice in the database, so Full counts again after the next update. If you do not want that, choose **Off** or **Basic** before you go back. If you no longer could, look at the settings right after that update.
+
 ## A link leads somewhere dangerous
 
 Choose **Block as dangerous** on its page. It stops on the next visit, and its name stays reserved.

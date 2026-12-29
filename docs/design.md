@@ -19,7 +19,7 @@ owner ────▶ admin.example.com ─▶ Access ─▶ Worker (checks the 
 | A broken database never looks like "link does not exist" | 503 with "try again", never 404 | `redirect.test.ts` |
 | Counting cannot make a redirect fail | It happens after the link was looked up, nobody waits for it, and its errors are only logged. Near the free plan's limit it stops. A very busy database can still get slower through it | `redirect.test.ts` |
 | Strangers cannot open the admin page | Access, and a second check in the code. Anything unclear is refused | `access.test.ts` |
-| Nothing about a single visit is stored | There is no table for it. Everything a visitor sends becomes one of a few fixed words | `redirect.test.ts` |
+| Nothing about a single visit is stored | There is no table for it, only counts per day. Everything a visitor sends becomes one of a few fixed words. The one exception is the hostname of the referring site, and only with the level Full | `redirect.test.ts`, `details.test.ts` |
 | A backup can really be restored | The restore reads everything back, compares it, and checks that every link and name matches its history | `test/unit/backup.test.ts` |
 | A saved QR design can be scanned | Test codes of all sizes are read before saving. If one fails, nothing is saved | `test/unit/design.test.ts`, `qr-page.test.ts` |
 | Old links and old backups work with new versions | Files in `test/compatibility/` that are never edited | `compatibility.test.ts` |
@@ -48,11 +48,14 @@ All codes share one design: two colors and an image, in one row of `qr_design`. 
 
 ## Statistics
 
-One counter per link, day, name, address type, kind of visitor, source, country and device. A click adds one to it: one written row, on a free plan with 100,000 a day.
+One counter per link, day, name, address type, kind of visitor, source, country and device. A click adds one to it: one written row, on a free plan with 100,000 a day. [Privacy](privacy.md) lists every value.
 
 - **Kinds:** person, link preview, bot, page loaded in advance. Only people count as clicks. The others are shown below the numbers.
 - **Sources** must be registered by the owner. Unknown ones are counted together, so a stranger cannot write text, or somebody's personal data, into the database.
-- **Days** follow the owner's time zone when the click happens. Changing it later does not move old clicks.
+- **The level Full** adds one row per link and day in `details`, with the hours, systems, browsers and referring sites as JSON. That is a second written row per click. More columns in the first table would need only one, but then most rows would hold a single click with all its values: a log of visits. The price is that these numbers cannot be combined with each other or with a filter.
+- **Referring sites** are the only text from outside. Only an ordinary hostname is kept, and a day's row stops taking new ones at 3,000 characters. The page shows them as text, never as a link.
+- **In the settings**, Full is stored as `basic` with a second key, `details`. Version 0.2 reads any level it does not know as "off", so after a rollback it would stop counting.
+- **Days and hours** follow the owner's time zone when the click happens. Changing it later does not move old clicks.
 - **Days, filters and units** are calculated when the page is opened. Browsers never load these pages in advance, because each one reads many rows, and those count towards the daily limit.
 
 ## Login

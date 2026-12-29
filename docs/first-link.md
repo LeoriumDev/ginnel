@@ -27,7 +27,7 @@ The source is [optional](#learn-where-clicks-come-from). A name has the letters 
 
 ## See the first click
 
-Open the short address, then load the link's page again. It shows clicks per day, countries and kinds of device.
+Open the short address, then load the link's page again. It shows clicks per day, countries and kinds of device. With the level **Full** under **Settings**, it also shows the time of day, systems, browsers and referring sites. [Privacy](privacy.md) says what that stores.
 
 - **A click is one visit.** The same person twice counts twice.
 - **Bots and link previews are not clicks.** They are listed below the numbers as "Not included".
@@ -39,7 +39,7 @@ Open the short address, then load the link's page again. It shows clicks per day
 2. Go back to the link. It now has one address for each source, such as `go.example.com/arch?tag=youtube`.
 3. Use that address there and nowhere else.
 
-Tags that are not on your list are counted together as "Unknown tag", so strangers cannot write text into your statistics.
+Tags that are not on your list are counted together as "Unknown tag", so strangers cannot invent a source.
 
 ## Print it
 
