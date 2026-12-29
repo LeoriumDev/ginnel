@@ -32,7 +32,7 @@ The [Workers Paid plan](https://developers.cloudflare.com/workers/platform/prici
 |---|---|
 | Links stop when Cloudflare's database is unavailable. Visitors then see "Try again in a moment" | A second copy could show old addresses, or bring back a blocked link |
 | On the free plan, an admin page can rarely show Cloudflare's error 1102 | The plan allows 10 ms of computing per request. A redirect needs about 2 ms, but an admin page sometimes needs more, mostly the first time it is opened. Reload the page. Links are not affected |
-| On the free plan, saving a QR design with an image can fail with error 1102 too | Reading the test codes takes several times the 10 ms. Cloudflare allows that now and then, but not always. Nothing is saved then. Wait a moment and try again, or use only colors, which need no test codes |
+| A QR code as the image in the middle of a QR code can open the wrong address, or none | A scanner sees two codes and chooses one. Ginnel takes any image without looking at what it shows |
 | A backup has to fit into memory: about two million click counters | A very large installation needs [Cloudflare's own export](https://developers.cloudflare.com/d1/best-practices/import-export-data/) |
 | About a third of ordinary app icons cannot be used inside QR codes | Most of them have a ring, which scanners confuse with the corners of a code. Use an icon without one, or only colors |
 | Only clicks are counted, not visitors | Counting people needs data about each visit, which this version does not store |

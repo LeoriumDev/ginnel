@@ -46,7 +46,7 @@ Ginnel turns long addresses into short ones on a domain you own, such as `go.exa
 **QR codes**
 
 - SVG for print and PNG for screens
-- Your own colors, and an image in the middle. Ginnel refuses a design that phones could have trouble reading
+- Your own colors, and any image in the middle. Ginnel refuses colors that phones could have trouble reading
 - Visits through a code are counted separately
 
 **Statistics**

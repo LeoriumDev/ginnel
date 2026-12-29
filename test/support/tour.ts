@@ -1,5 +1,4 @@
 import { env } from "cloudflare:workers";
-import encodeQR from "qr";
 import { pack, writePng } from "../../src/qr/png.ts";
 import { type NewChange, saveChanges } from "../../src/links/store.ts";
 import { withFault } from "./faults.ts";
@@ -205,17 +204,11 @@ export async function tour(language: string): Promise<Map<string, string>> {
   // --- The design of the QR codes
   await see("no design", "/qr");
   const design = { dark: "#102040", light: "#ffffff", image: "" };
-  const inside = (x: number, y: number, wide: number, high: number) =>
-    Math.abs(x - 63.5) < wide && Math.abs(y - 63.5) < high;
-  const code = encodeQR("https://www.example.com", "raw", { ecc: "low", border: 1 });
   /** A black PNG with holes where this is true. */
   const draw = (hole: (x: number, y: number) => boolean, size = 128) =>
     drawPng(size, size, (x, y) => (hole(x, y) ? [255, 255, 255] : [0, 0, 0]));
   const packed = await pack(new Uint8Array(4));
   const files: Record<string, Uint8Array> = {
-    "image-is-code": await draw((x, y) => !code[Math.floor(y / 4)]?.[Math.floor(x / 4)]),
-    "image-is-corner": await draw((x, y) => inside(x, y, 45, 45) && !inside(x, y, 27, 27)),
-    unreadable: await draw((x, y) => !inside(x, y, 42, 42) || inside(x, y, 28, 11)),
     "too-large": new Uint8Array(67_001),
     "not-png": new Uint8Array(9),
     size: await draw(() => false, 129),

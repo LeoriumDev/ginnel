@@ -1,6 +1,6 @@
 {
   "name": "ginnel",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "A self-hosted link shortener that runs entirely on Cloudflare.",
   "keywords": [

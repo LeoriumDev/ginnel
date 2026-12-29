@@ -1,6 +1,5 @@
 import * as fc from "fast-check";
 import { describe, expect, test, vi } from "vitest";
-import { checkDesign } from "../../src/qr/check.ts";
 import { cleanImage, LARGEST_FILE, readPixels } from "../../src/qr/image.ts";
 import { pack, writePng } from "../../src/qr/png.ts";
 import { type Color, drawPng, header, lines } from "../support/png.ts";
@@ -179,10 +178,5 @@ describe("an uploaded image", () => {
       }),
       { numRuns: 300 },
     );
-  });
-
-  test("can be checked in Cloudflare's runtime", async () => {
-    const { image } = await cleanImage(await drawPng(128, 128, (x, y) => [x * 2, y * 2, 90]));
-    expect(await checkDesign({ dark: "#000000", light: "#ffffff", image: image! })).toBeNull();
   });
 });

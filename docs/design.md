@@ -21,7 +21,7 @@ owner ────▶ admin.example.com ─▶ Access ─▶ Worker (checks the 
 | Strangers cannot open the admin page | Access, and a second check in the code. Anything unclear is refused | `access.test.ts` |
 | Nothing about a single visit is stored | There is no table for it, only counts per day. Everything a visitor sends becomes one of a few fixed words. The one exception is the hostname of the referring site, and only with the level Full | `redirect.test.ts`, `details.test.ts` |
 | A backup can really be restored | The restore reads everything back, compares it, and checks that every link and name matches its history | `test/unit/backup.test.ts` |
-| A saved QR design can be scanned | The colors need enough contrast. With an image, test codes of all sizes are read before saving. If one fails, nothing is saved | `test/unit/design.test.ts`, `qr-page.test.ts` |
+| A saved QR design can be scanned | The two colors need enough contrast, or nothing is saved. An image covers so little that the code can repair what is hidden | `test/unit/design.test.ts`, `qr-page.test.ts` |
 | Old links and old backups work with new versions | Files in `test/compatibility/` that are never edited | `compatibility.test.ts` |
 
 ## Links
@@ -42,7 +42,7 @@ owner ────▶ admin.example.com ─▶ Access ─▶ Worker (checks the 
 
 All codes share one design: two colors and an image, in one row of `qr_design`. It only changes how a code looks, never the address inside, so printed codes keep working.
 
-- **Scanning comes first.** The contrast is at least 7:1, dark on light. The image covers at most a quarter of the width, and the code can repair what is hidden. Images with rings are refused, because scanners look for such rings in the corners of a code.
+- **Scanning comes first.** The contrast is at least 7:1, dark on light. The image covers at most a quarter of the width, and the code can repair what is hidden. So any image is accepted. Tests put logos, photos, noise and rings there, and at least one of three scanning programs always reads the address, nearly always two. [One kind of image](limits.md) is a bad idea: another QR code.
 - **The image** is made small by the browser and checked again by the Worker, which keeps only its size and pixels. It takes no SVG.
 - **A PNG with the image** is drawn by the browser, because that takes more computing time than the free plan allows. Without JavaScript, a PNG has only the colors. The SVG is always complete.
 

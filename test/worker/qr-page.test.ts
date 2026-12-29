@@ -108,16 +108,21 @@ describe("the page for the design", () => {
       expect(Object.fromEntries(page.fields("Save design"))).toMatchObject(values);
       expect(preview(page)).toContain(`<path fill="${values.dark}"`);
     }
-    for (const [drawing, words] of [
-      [corner, "a ring with something in it"],
-      [qr, "a QR code itself"],
-    ] as const) {
-      const page = await upload(await Page.open("/qr"), await drawPng(108, 108, drawing), { dark: "#3a1470" });
-      expect([page.status, page.message()]).toStrictEqual([400, expect.stringContaining(words)]);
-      // The image is still there, so a better background or another color can be tried without choosing it again.
-      expect(shownImage(page)).not.toBe("");
-      expect(Object.fromEntries(page.fields("Save design"))).toMatchObject({ dark: "#3a1470" });
-      expect(await stored()).toStrictEqual(old);
+    const page = await upload(await Page.open("/qr"), await drawPng(64, 64, disc), { dark: "#eeeeee" });
+    expect([page.status, page.message()]).toStrictEqual([400, expect.stringContaining("too similar")]);
+    // The image is still there, so another color can be tried without choosing it again.
+    expect(shownImage(page)).not.toBe("");
+    expect(await stored()).toStrictEqual(old);
+    // A color that is none must not reach the preview, also beside a broken image.
+    const broken = await upload(await Page.open("/qr"), new Uint8Array(9), { dark: "red" });
+    expect([broken.status, broken.message()]).toStrictEqual([400, expect.stringContaining("Choose two colors")]);
+  });
+
+  test("takes any image, also one that looks like a part of a code or is one", async () => {
+    for (const drawing of [corner, qr]) {
+      const page = await upload(await Page.open("/qr"), await drawPng(108, 108, drawing));
+      expect(page.message()).toBe("Changes saved.");
+      expect(preview(page)).toContain(`base64,${(await stored())!.image}"`);
     }
   });
 

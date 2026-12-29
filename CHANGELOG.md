@@ -2,6 +2,16 @@
 
 The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). [COMPATIBILITY.md](COMPATIBILITY.md) explains the version numbers.
 
+## 0.3.1 - 2026-12-30
+
+### Changed
+
+- Any image can be put in the middle of the QR codes, but do not use another QR code. The check before saving refused many ordinary logos, although phones can read codes with them. Colors are still checked
+
+### Fixed
+
+- Saving a QR design with an image needs far less computing time, which Cloudflare's free plan limits
+
 ## 0.3.0 - 2026-12-29
 
 ### Added

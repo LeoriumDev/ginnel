@@ -247,14 +247,13 @@ export const en = {
     light: "Background",
     lightHint: "much lighter",
     image: "Image in the middle",
-    imageHint: "simple shapes work best; rings are often refused",
+    imageHint: "any image except another QR code",
     onlyPng: "JavaScript is off, so the image has to be a PNG of at most 128 × 128 pixels.",
     unreadable: "This file cannot be opened as an image. Try a PNG, JPEG, WebP or SVG.",
     noImage: "No image",
     save: "Save design",
     reset: "Back to plain black",
-    saveHint:
-      "Saving an image first tests codes of all sizes. If Cloudflare shows an error page instead, nothing was saved. Wait a moment and try again, or use only colors.",
+    saveHint: "Scan a code with your phone before you print many.",
     noHistory: "The history of a link does not show changes of the design.",
     refused: (reason: string) => `Not saved. ${reason}`,
     /** Why a design was refused, and what helps. */
@@ -263,11 +262,6 @@ export const en = {
       "light-on-dark":
         "The squares must be darker than the background. Many phones cannot read it the other way around.",
       contrast: "The two colors are too similar. Choose darker squares or a lighter background.",
-      "image-is-code":
-        "The image is a QR code itself, so a phone could open that one. Choose another image, or only colors.",
-      "image-is-corner":
-        "The image has a ring with something in it. Phones confuse that with the corners of a QR code. Choose an image without the ring, another one, or only colors.",
-      unreadable: "A test code with this image could not be read. Choose a simpler image, or only colors.",
       "too-large": "The image file is too large. It can have at most 67,000 bytes.",
       "not-png": "The image file is not a PNG.",
       size: "The image is too large. It can have at most 128 × 128 pixels.",

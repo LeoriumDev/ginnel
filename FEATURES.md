@@ -50,7 +50,7 @@ Compared with [Sink](https://github.com/miantiao-me/Sink), [Shlink](https://gith
 | # | Feature | Stage | Found in |
 |---|---|---|---|
 | 25 | PNG and SVG download | 1 | Sink (PNG) |
-| 26 | Colors and an image in the center, with a check that it still scans | 1 | Sink, extended |
+| 26 | Colors, with a check that they still scan, and any image in the center | 1 | Sink, extended |
 | 27 | Scans counted separately from clicks | 1 | Bitly |
 
 ## Statistics

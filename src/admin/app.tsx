@@ -24,7 +24,7 @@ import {
   saveChanges,
   searchLinks,
 } from "../links/store.ts";
-import { type DesignProblem, checkDesign } from "../qr/check.ts";
+import { type ColorProblem, checkColors } from "../qr/check.ts";
 import { type ImageProblem, LARGEST_FILE, cleanImage } from "../qr/image.ts";
 import { type Code, type Design, isColor, makeCode, toPng, toSvg } from "../qr/qr.ts";
 import { PLAIN, readDesign, saveDesign } from "../qr/store.ts";
@@ -533,10 +533,7 @@ async function save(c: Context<Env>, link: Link, change: NewChange, message: str
 // --- The design of the QR codes
 
 /** Shows the saved design, with what was typed on top of it if that was refused. */
-async function designPage(
-  c: Context<Env>,
-  refused?: { reason: DesignProblem | ImageProblem; typed?: Partial<Design> },
-) {
+async function designPage(c: Context<Env>, refused?: { reason: ColorProblem | ImageProblem; typed?: Partial<Design> }) {
   const { t } = c.var;
   const saved = await readDesign(c.env.db);
   return c.html(
@@ -585,7 +582,7 @@ admin.post("/qr", async (c) => {
       if (cleaned.problem) return designPage(c, { reason: cleaned.problem, typed: { dark, light } });
       design.image = cleaned.image;
     }
-    const reason = await checkDesign(design);
+    const reason = checkColors(dark, light);
     if (reason) return designPage(c, { reason, typed: design });
     await saveDesign(c.env.db, design);
   } else await saveDesign(c.env.db, PLAIN);
