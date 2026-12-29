@@ -285,7 +285,7 @@ export const zhTW: typeof en = {
         <li>
           日期以 {timeZone} 時區為準。這個連結建立於 {created}。
         </li>
-        <li>YouTube、Google Analytics 等服務的算法不同，所以數字不會一致。</li>
+        <li>YouTube、Google Analytics 等服務的計算方式不同，所以數字不會一致。</li>
       </>
     ),
   },
