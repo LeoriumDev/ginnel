@@ -14,8 +14,8 @@ Open `/_/health` on your link address.
 **After `{"ok":false}`**, open the Worker in Cloudflare and read its logs. They contain no addresses of visitors.
 
 - *exceeded … daily row read limit* or *row write limit*: the free plan's 5 million rows read or 100,000 rows written are used up. Everything in the account counts. Wait for midnight UTC or change to the paid plan.
-- *no such table*: run `npm run setup`. If it finds nothing to apply, the table was lost later, so [restore into a new database](#the-database-is-lost-or-damaged).
-- No message, or another one: look at [Cloudflare's status](https://www.cloudflarestatus.com). If it shows no problem, a rule in the database is missing. `npm run setup` does not bring back a rule that it installed before, so [restore into a new database](#the-database-is-lost-or-damaged).
+- *no such table*: run `npm run setup`. If it finds nothing to apply, the table was lost later, so [restore into a new database](backup.md#restore).
+- No message, or another one: look at [Cloudflare's status](https://www.cloudflarestatus.com). If it shows no problem, a rule in the database is missing. `npm run setup` does not bring back a rule that it installed before, so [restore into a new database](backup.md#restore).
 
 ## A new version causes problems
 
@@ -47,36 +47,4 @@ Look at the link's history on its page, and enter the old values again. Nothing 
 
 ## The database is lost or damaged
 
-**Never restore over a database that still works.** Restore into a new one, then switch:
-
-```bash
-npx wrangler d1 create ginnel-2
-```
-
-1. Put the new `database_name` and `database_id` into `wrangler.jsonc`.
-2. Run `npm run setup`. If it asks whether to open the addresses, answer no. Then run `npm run restore -- backups/<your newest file>.json`. It refuses a database that already has links. Afterwards it reads everything back and compares it with the file.
-3. Run `npm run deploy`.
-
-Links created after that backup are missing. If you know them, create them again.
-
-A half-finished restore cannot be repeated in the same database. Start again with another new one.
-
-### Going back in time instead
-
-Cloudflare keeps a [history of the database](https://developers.cloudflare.com/d1/reference/time-travel/): 7 days on the free plan and 30 on the paid one. Going back **removes everything newer**: links that were created, blocks, and new names. So:
-
-1. Run `npm run backup` first, even if the data looks wrong.
-2. Go back. Use a time from before the problem, in UTC:
-
-   ```bash
-   npx wrangler d1 time-travel restore DB --timestamp=2026-12-24T09:30:00Z
-   ```
-
-   It prints a bookmark that undoes this step. Keep it.
-3. Run `npm run compare -- backups/<that file>.json`. It lists every link that is missing or different now, and names that are no longer reserved. Rename the link to such a name and back, before another link takes it. Check blocked links first: a dangerous one may work again.
-
-## Practise this
-
-A backup you never restored is only a hope. Try the restore once: do steps 1 and 2 of [the restore](#the-database-is-lost-or-damaged), **but not step 3**, which would switch your links to the practice database. Then put the old `database_name` and `database_id` back into `wrangler.jsonc`, and only then delete the new database.
-
-Restoring uses the same daily limit as your links. It writes about eight rows for each change and one for each click counter, and says how many before it starts. Above 50,000 it stops, unless you add `--paid`.
+**Never restore over a database that still works.** [Restore](backup.md#restore) your newest backup into a new one, or [go back in time](backup.md#going-back-in-time-instead).

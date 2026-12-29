@@ -50,13 +50,13 @@ npm run setup -- --check
 
 If your account has the Workers Paid plan, choose it under **Settings** on the admin page. Otherwise Ginnel stops counting clicks on very busy days, to stay below the free plan's limit.
 
-Create a link, open it, and see its click on the link's page. Then make a first backup:
+[Create a link](first-link.md), open it, and see its click on the link's page. Then make a first backup:
 
 ```bash
 npm run backup
 ```
 
-Keep that file somewhere outside Cloudflare. A backup in the same account does not help if the account is lost.
+Keep that file somewhere outside Cloudflare. [Back up and restore](backup.md) says what is in it, and how to bring it back.
 
 ## Bring your links along
 
@@ -82,16 +82,8 @@ Ginnel's names have no capital letters, "_" or full stops. Capital letters do no
 
 ## Update
 
-Read [CHANGELOG.md](../CHANGELOG.md) first. Then:
-
-```bash
-npm run update
-```
-
-It makes a backup, gets the newest version, changes the database, deploys, and looks at both addresses from outside. The database changes first. The old code keeps working with the new database, so links do not stop in between. If something fails, it names the command that brings the old version back.
-
-**From 0.1**, which does not have this command yet: run `npm run backup`, `git pull` and `npm ci`, then `npm run setup` and `npm run deploy`.
+Run `npm run update`. [Update](update.md) says what it does, and what to do from 0.1.
 
 ## Remove
 
-Make a backup, then delete the Worker, the D1 database and the Access application in Cloudflare. The short links stop working at once.
+[Remove](remove.md) says what to delete in Cloudflare, and what to keep.
