@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, test, vi } from "vitest";
 import { formatsFor, toBars } from "../../src/admin/format.ts";
-import { addDays, dayIn, isTimeZone } from "../../src/clicks/day.ts";
+import { addDays, clockIn, dayIn, isTimeZone } from "../../src/clicks/day.ts";
 
 describe("days", () => {
   test.each([
@@ -16,6 +16,21 @@ describe("days", () => {
     ["Antarctica/Troll", "2026-03-29T22:00:00Z", "2026-03-30"],
     ["UTC", "2026-12-31T23:59:59Z", "2026-12-31"],
   ])("in %s, %s is %s", (zone, moment, day) => expect(dayIn(zone, new Date(moment))).toBe(day));
+
+  test.each([
+    ["Asia/Taipei", "2026-12-23T16:00:00Z", "2026-12-24", "00"],
+    ["Asia/Taipei", "2026-12-24T15:59:59Z", "2026-12-24", "23"],
+    ["Asia/Kolkata", "2026-12-24T06:29:00Z", "2026-12-24", "11"],
+    // Summer time starts: 02 is missing.
+    ["Europe/Berlin", "2026-03-29T00:59:59Z", "2026-03-29", "01"],
+    ["Europe/Berlin", "2026-03-29T01:00:00Z", "2026-03-29", "03"],
+    // Summer time ends: two hours are 02.
+    ["Europe/Berlin", "2026-10-25T00:00:00Z", "2026-10-25", "02"],
+    ["Europe/Berlin", "2026-10-25T01:59:59Z", "2026-10-25", "02"],
+    ["Europe/Berlin", "2026-10-25T02:00:00Z", "2026-10-25", "03"],
+  ])("in %s, %s is hour %s %s", (zone, moment, day, hour) =>
+    expect(clockIn(zone, new Date(moment))).toStrictEqual({ day, hour }),
+  );
 
   test("a time zone's formatter is made once, because making one is slow", () => {
     const made = vi.spyOn(Intl, "DateTimeFormat");
