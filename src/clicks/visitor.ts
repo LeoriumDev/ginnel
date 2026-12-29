@@ -13,7 +13,7 @@ const PREVIEWS =
 const agentOf = (headers: Headers): string => (headers.get("user-agent") ?? "").slice(0, 500);
 
 export function kindOf(headers: Headers): Kind {
-  const agent = agentOf(headers);
+  const agent = headers.get("user-agent") ?? "";
   if (PREVIEWS.test(agent)) return "preview";
   if (agent.trim() === "" || isbot(agent)) return "bot";
   const purpose = `${headers.get("sec-purpose") ?? ""} ${headers.get("purpose") ?? ""} ${headers.get("x-moz") ?? ""}`;

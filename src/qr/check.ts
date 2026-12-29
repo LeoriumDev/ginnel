@@ -81,20 +81,27 @@ const read = ({ width, height, data }: Gray): string | null => {
 };
 
 /**
- * Reads the image on its own, with the free edge that a code needs around it. First its colors are spread from black to
- * white, because some scanners read a pale code that this decoder misses.
+ * Reads the image on its own, with the free edge that a code needs around it. Some scanners read a pale code that this
+ * decoder misses, also beside something black. So it gets the image in pure black and white too, split at many limits.
  */
 function isCode(image: Gray): boolean {
-  const [darkest, lightest] = image.data.reduce(([low, high], value) => [Math.min(low, value), Math.max(high, value)], [
-    255, 0,
-  ] as [number, number]);
-  const spread = image.data.map((value) => ((value - darkest) * 255) / (lightest - darkest || 1));
   const edge = 16;
   const [width, height] = [image.width + 2 * edge, image.height + 2 * edge];
-  const data = new Uint8Array(width * height).fill(255);
+  const framed = new Uint8Array(width * height).fill(255);
   for (let y = 0; y < image.height; y++)
-    data.set(spread.subarray(y * image.width, (y + 1) * image.width), (y + edge) * width + edge);
-  return read({ width, height, data }) !== null;
+    framed.set(image.data.subarray(y * image.width, (y + 1) * image.width), (y + edge) * width + edge);
+  if (read({ width, height, data: framed }) !== null) return true;
+
+  let before = 0;
+  for (let limit = 8; limit < 256; limit += 16) {
+    const data = framed.map((value) => (value < limit ? 0 : 255));
+    const dark = data.reduce((sum, value) => sum + (value === 0 ? 1 : 0), 0);
+    // Reading takes long, and a limit that turns hardly any more pixels dark cannot show a code that was not there.
+    if (dark - before < image.data.length / 50) continue;
+    before = dark;
+    if (read({ width, height, data }) !== null) return true;
+  }
+  return false;
 }
 
 /** How dark a pixel must be to count as dark. Each scanner decides that in its own way, so three limits are tried. */

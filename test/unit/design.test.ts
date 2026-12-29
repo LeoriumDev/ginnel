@@ -80,9 +80,22 @@ describe("the check before saving", { timeout: 30_000 }, () => {
 
   test("refuses a pale code, which some scanners read although others do not", async () => {
     for (const shade of [200, 215, 230, 245]) {
-      const image = await toImage((x, y) => (isDark(x, y) ? [shade, shade, shade, 255] : CLEAR));
-      expect(await checkDesign({ ...plain, image }), String(shade)).toBe("image-is-code");
+      const pale: Drawing = (x, y) => (isDark(x, y) ? [shade, shade, shade, 255] : CLEAR);
+      const dot: Drawing = (x, y) => (x < 0.01 && y < 0.01 ? BLACK : pale(x, y));
+      const caption: Drawing = (x, y) => {
+        if (y < 0.85) return x < 0.85 ? pale(x / 0.85, y / 0.85) : CLEAR;
+        return y > 0.9 && Math.floor(x * 20) % 2 === 0 ? BLACK : CLEAR;
+      };
+      for (const [name, drawing] of Object.entries({ pale, dot, caption }))
+        expect(await checkDesign({ ...plain, image: await toImage(drawing) }), `${name} ${shade}`).toBe(
+          "image-is-code",
+        );
     }
+    const onBlack = await toImage((x, y) => {
+      if (x > 0.98 && y > 0.98) return [255, 255, 255, 255];
+      return isDark(x, y) ? BLACK : [60, 60, 60, 255];
+    });
+    expect(await checkDesign({ ...plain, image: onBlack })).toBe("image-is-code");
   });
 
   test("refuses rings with a dot in all common shapes", async () => {
