@@ -51,7 +51,6 @@ export const SettingsPage: FC<{
   t: Texts;
   email: string;
   message?: Message | undefined;
-  /** What the form shows. */
   /** What the form shows, which is what the owner typed if that was refused. */
   settings: Settings;
   /** What is stored now. */

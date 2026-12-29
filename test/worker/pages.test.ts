@@ -802,9 +802,12 @@ describe("sources and settings", () => {
     expect(page.text).toContain("About 4,350 since midnight UTC");
     expect(page.text).toContain("counted up to about 80,000 requests today, and all links stop at 100,000");
     expect(page.attribute("meter", "value")).toStrictEqual(["4350"]);
+    expect(page.rows("plain costs")).toHaveLength(2);
     // The box about today is about the plan that is stored, not about a form that was refused.
     const refused = await page.press("Save settings", { plan: "Workers Paid", time_zone: "Nowhere" });
     expect([refused.status, refused.text]).toStrictEqual([400, expect.stringContaining("all links stop at 100,000")]);
+    // The costs in the form belong to the plan that is chosen there.
+    expect(() => refused.rows("plain costs")).toThrow("no table");
     expect((await page.press("Save settings", { plan: "Workers Paid" })).text).not.toContain("all links stop");
   });
 });

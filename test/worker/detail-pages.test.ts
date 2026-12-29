@@ -210,6 +210,9 @@ describe("the details on a link's page", () => {
     ]);
     // All of these days have details, so an earlier first day would only confuse.
     expect(week.text).not.toContain("first counted");
+    const fromFirst = await Page.open(`${week.path.split("?")[0]}?from=2026-12-10&to=2026-12-24`);
+    expect(fromFirst.rows("System 40 clicks")).toHaveLength(3);
+    expect(fromFirst.text).not.toContain("first counted");
   });
 
   test("an invented site is text and never a link", async () => {
