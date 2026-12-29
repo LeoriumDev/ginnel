@@ -12,7 +12,7 @@ import { type Notice, noticePage } from "./notice.ts";
 export interface VisitContext {
   db: D1Database;
   now: Date;
-  /** Runs work after the visitor has the answer. */
+  /** Finishes work that the visitor does not wait for. Only its start, up to the first wait, delays the answer. */
   later: (work: Promise<unknown>) => void;
   /** How long to wait for the database before answering "try again". */
   patience: number;

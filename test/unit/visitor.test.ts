@@ -146,6 +146,13 @@ describe("system and browser", () => {
     for (let i = 0; i < 5; i++) expect(browserOf(nonsense)).toBe("other");
     expect(performance.now() - start).toBeLessThan(100);
   });
+
+  test("a long text does not make finding the device slow either", () => {
+    const nonsense = from(`${"android".repeat(8000)}mobile${"x".repeat(56_000)}`);
+    const start = performance.now();
+    for (let i = 0; i < 5; i++) deviceOf(nonsense);
+    expect(performance.now() - start).toBeLessThan(100);
+  });
 });
 
 describe("the site with the link", () => {

@@ -9,8 +9,11 @@ export type Device = "phone" | "tablet" | "desktop" | "other";
 const PREVIEWS =
   /facebookexternalhit|facebookcatalog|meta-externalagent|twitterbot|slackbot|slack-imgproxy|discordbot|telegrambot|whatsapp\/|linkedinbot|line-poker|skypeuripreview|pinterestbot|redditbot|mastodon\/|bluesky cardyb|iframely|embedly|kakaotalk-scrap|viber|applebot|google-pagerenderer/i;
 
+/** Real browsers send less than 500 characters. Longer nonsense must not make the search slow. */
+const agentOf = (headers: Headers): string => (headers.get("user-agent") ?? "").slice(0, 500);
+
 export function kindOf(headers: Headers): Kind {
-  const agent = headers.get("user-agent") ?? "";
+  const agent = agentOf(headers);
   if (PREVIEWS.test(agent)) return "preview";
   if (agent.trim() === "" || isbot(agent)) return "bot";
   const purpose = `${headers.get("sec-purpose") ?? ""} ${headers.get("purpose") ?? ""} ${headers.get("x-moz") ?? ""}`;
@@ -18,7 +21,7 @@ export function kindOf(headers: Headers): Kind {
 }
 
 export function deviceOf(headers: Headers): Device {
-  const agent = headers.get("user-agent") ?? "";
+  const agent = agentOf(headers);
   if (/ipad|tablet|kindle|silk\/|android(?!.*mobile)/i.test(agent)) return "tablet";
   if (/iphone|ipod|mobile|phone/i.test(agent)) return "phone";
   if (/windows nt|macintosh|x11|cros|linux/i.test(agent)) return "desktop";
@@ -52,9 +55,6 @@ const BROWSERS = [
 type NameIn<List extends readonly (readonly [string, RegExp])[]> = List[number][0] | "other";
 export type System = NameIn<typeof SYSTEMS>;
 export type Browser = NameIn<typeof BROWSERS>;
-
-/** Real browsers send less than 500 characters. Longer nonsense must not make the search slow. */
-const agentOf = (headers: Headers): string => (headers.get("user-agent") ?? "").slice(0, 500);
 
 /** The operating system. Many iPads say that they are a Mac. */
 export function systemOf(headers: Headers): System {
