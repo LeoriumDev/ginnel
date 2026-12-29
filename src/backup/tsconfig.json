@@ -1,0 +1,7 @@
+{
+  // The project's main settings leave this folder out, because only the scripts use it. Editors and the linter look for
+  // the nearest file with this name, and would otherwise know no types here.
+  "extends": "../../scripts/tsconfig.json",
+  "include": ["."],
+  "exclude": []
+}
