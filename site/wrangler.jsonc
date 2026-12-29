@@ -1,14 +1,13 @@
 {
-  // Still missing: the address. Once it is decided, add it here as "routes": [{ "pattern": "…", "custom_domain": true }],
-  // and as "site" in astro.config.mjs. Until then a deployment would have no address at all.
-  // Look at the DNS records of that name first, and deploy only by hand in a terminal: without one, Wrangler replaces
-  // a record that is already there without asking.
+  // Deploy only by hand in a terminal, and look at the DNS records of the address first: without a terminal, Wrangler
+  // replaces a record that is already there without asking.
   "$schema": "../node_modules/wrangler/config-schema.json",
   // Not "ginnel", which is the shortener itself and would be replaced.
   "name": "ginnel-docs",
   "compatibility_date": "2026-12-01",
   // Only files and no program, which Cloudflare neither counts nor charges.
   "assets": { "directory": "dist", "not_found_handling": "404-page" },
+  "routes": [{ "pattern": "ginnel.leorium.com", "custom_domain": true }],
   "workers_dev": false,
   "preview_urls": false,
 }

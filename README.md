@@ -94,9 +94,12 @@ To update later, run `npm run update`.
 
 | Page | What it covers |
 |---|---|
-| [Setup](docs/setup.md) | Install, bring your links along, update, remove |
+| [Setup](docs/setup.md) | Install, and bring your links along |
+| [Your first link](docs/first-link.md) | Create it, count it, print it, change it |
+| [Update](docs/update.md), [back up and restore](docs/backup.md), [remove](docs/remove.md) | Looking after an installation |
 | [Limits and costs](docs/limits.md) | What the free plan allows, and what Ginnel cannot do |
-| [When something goes wrong](docs/runbook.md) | Links that do not work, going back to an old version, restoring a backup |
+| [Privacy](docs/privacy.md) | Everything that is stored, and what is not |
+| [When something goes wrong](docs/runbook.md) | Links that do not work, going back to an old version |
 | [How it works](docs/design.md) | The design, its promises, and how each one is tested |
 | [Compatibility](COMPATIBILITY.md) | What a new version may and may not change |
 | [Features](FEATURES.md) and [roadmap](ROADMAP.md) | What is planned, and in which order |

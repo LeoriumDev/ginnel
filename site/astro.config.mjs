@@ -2,7 +2,7 @@ import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
 
 export default defineConfig({
-  // "site" is missing until the address is decided. Without it the pages work, but there is no sitemap.
+  site: "https://ginnel.leorium.com",
   integrations: [
     starlight({
       title: "Ginnel",

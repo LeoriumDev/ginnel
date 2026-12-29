@@ -46,6 +46,7 @@ After changing `wrangler.example.jsonc`, run `npx wrangler types --config=wrangl
 2. Someone who did not write the change has tried to break it, and all checks pass.
 3. Save an example of the new version in `test/compatibility/`, as described above.
 4. Set the version in `package.json` and `package-lock.json`, and the date in the changelog. Merge, then tag that commit.
+5. Build the site in `site/` and deploy it, so that it describes the new version.
 
 ## AI-written code
 
