@@ -189,7 +189,8 @@ describe("with details", () => {
 
   test("visits that overlap are all counted", async () => {
     const { id } = await create("arch");
-    await Promise.all(Array.from({ length: 200 }, () => open("/arch")));
+    // With the usual short patience of the tests, a slow computer answers some of them with 503, which are not counted.
+    await Promise.all(Array.from({ length: 200 }, () => open("/arch", {}, { world: { patience: 10_000 } })));
     const { hours, systems, browsers, sites } = await readDetails(env.DB, id, ALWAYS);
     expect([await clicks(), hours.total, systems.total, browsers.total, sites.total]).toStrictEqual(
       Array.from({ length: 5 }, () => 200),
@@ -360,7 +361,9 @@ describe("written rows", () => {
     // One in ten is in the sample, more than in reality, so the limit is reached in the middle.
     let calls = 0;
     const answers = await Promise.all(
-      Array.from({ length: 200 }, () => open("/arch", {}, { world: { random: () => (calls++ % 10 === 0 ? 0 : 1) } })),
+      Array.from({ length: 200 }, () =>
+        open("/arch", {}, { world: { patience: 10_000, random: () => (calls++ % 10 === 0 ? 0 : 1) } }),
+      ),
     );
     expect(answers.every((answer) => answer.status === 302)).toBe(true);
     expect(await rowsWrittenToday(env.DB, NOW)).toBe(81_700);
@@ -478,6 +481,17 @@ describe("reading the details of a link", () => {
         ],
       },
     });
+  });
+
+  test("reads one row per day, however many sites each has", async () => {
+    const [{ id }, other] = [await create("arch"), await create("other")];
+    const sites = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`site:${i}.example`, 1]));
+    for (let day = 10; day < 30; day++)
+      for (const link of [id, other.id]) await put(link, `2026-11-${day}`, { "hour:09": 40, ...sites });
+    const { db, rows } = metered(env.DB);
+    expect((await readDetails(db, id, { from: "2026-11-11", to: "2026-11-20" })).sites.total).toBe(400);
+    // The ten days, the one after them, and the first day of all.
+    expect(rows.read).toBeLessThanOrEqual(12);
   });
 
   test("a link without details has empty parts", async () => {

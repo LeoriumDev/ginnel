@@ -186,20 +186,20 @@ export async function readDetails(
   linkId: string,
   range: { from: string; to: string },
 ): Promise<Details> {
-  const [sums, first] = await db.batch([
+  const [days, first] = await db.batch([
     db
-      .prepare(
-        `SELECT key AS value, sum(value) AS clicks FROM details, json_each(counts)
-         WHERE link_id = ?1 AND day BETWEEN ?2 AND ?3 GROUP BY key`,
-      )
+      .prepare("SELECT counts FROM details WHERE link_id = ?1 AND day BETWEEN ?2 AND ?3")
       .bind(linkId, range.from, range.to),
     db.prepare("SELECT min(day) AS day FROM details WHERE link_id = ?1").bind(linkId),
   ]);
-  const rows = (sums?.results ?? []) as Share[];
+  // Added up here, because the database would count every number inside the texts as rows read.
+  const sums = new Map<string, number>();
+  for (const { counts } of (days?.results ?? []) as { counts: string }[])
+    for (const [key, clicks] of Object.entries(JSON.parse(counts) as Record<string, number>))
+      sums.set(key, (sums.get(key) ?? 0) + clicks);
   const part = (name: string, always: string[] = []): Part => {
     const found = new Map(always.map((value) => [value, 0]));
-    for (const { value, clicks } of rows)
-      if (value.startsWith(`${name}:`)) found.set(value.slice(name.length + 1), clicks);
+    for (const [key, clicks] of sums) if (key.startsWith(`${name}:`)) found.set(key.slice(name.length + 1), clicks);
     const shares = [...found].map(([value, clicks]) => ({ value, clicks }));
     return { total: shares.reduce((sum, share) => sum + share.clicks, 0), shares };
   };
