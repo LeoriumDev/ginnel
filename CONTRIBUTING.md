@@ -2,7 +2,7 @@
 
 Thank you for helping. Small fixes are welcome as a pull request. **For a new feature, open an issue first**, so nobody builds something that does not fit. The [roadmap](ROADMAP.md) shows what is planned.
 
-There is a [form](https://github.com/LeoriumDev/ginnel/issues/new/choose) for a bug and one for an idea. For a question, see [SUPPORT.md](SUPPORT.md). Report security problems [privately](SECURITY.md).
+There is a [form](https://github.com/LeoriumDev/ginnel/issues/new/choose) for a bug and one for an idea. For a question, see [SUPPORT.md](SUPPORT.md). Report security problems [privately](SECURITY.md). Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Run it
 
