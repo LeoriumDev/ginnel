@@ -1,6 +1,7 @@
 import { addDays } from "../../src/clicks/day.ts";
 import { expect, test } from "vitest";
 import { flag, formatsFor, scaleTop, toBars } from "../../src/admin/format.ts";
+import { zhTW } from "../../src/admin/texts/zh-TW.tsx";
 
 const english = formatsFor("en", "en-GB");
 
@@ -22,7 +23,7 @@ test("a date is a day in the owner's time zone and names the year only when it i
 });
 
 test("each language writes dates, numbers and countries its own way, also when both are used", () => {
-  const chinese = formatsFor("zh-TW", "zh-TW", "digits");
+  const chinese = zhTW.format;
   const now = new Date("2026-06-01T00:00:00Z");
   const all = [english, chinese].map((format) => [
     format.date("2025-12-31T17:00:00Z", "UTC", now),

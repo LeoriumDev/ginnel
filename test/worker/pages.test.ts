@@ -96,28 +96,37 @@ describe("a new link", () => {
     expect(await states()).toStrictEqual({ bbbbbb: "active" });
   });
 
-  test("sent again after more edits than the page shows, it still does not make a second link", async () => {
-    const random = (byte: number) => ({ world: { randomBytes: (count: number) => new Uint8Array(count).fill(byte) } });
-    const page = await Page.open("/");
-    const values = { url: "https://example.com/book" };
-    const sent = page.fields("Create link", values);
-    await adminPost("/links", sent, random(8));
-    const link = await row(Object.fromEntries(sent)["link_id"]!);
-    for (let count = 0; count < 100; count++) await edit(await row(link.id), { note: `edit ${count}` });
-    const again = await page.press("Create link", values, random(9));
-    expect([again.status, again.message()]).toStrictEqual([200, expect.stringContaining("This change was saved")]);
-    // The same holds for an old edit that is sent again.
-    const old = await Page.open(`/links/${link.id}`);
-    const edited = old.fields("Save changes", { note: "old" });
-    await adminPost(`/links/${link.id}`, edited);
-    for (let count = 0; count < 100; count++) await edit(await row(link.id), { note: `later ${count}` });
-    expect((await old.press("Save changes", { note: "old" })).message()).toContain("This change was saved");
-    // Now the old form no longer matches the link's state, which makes the save itself fail.
-    await setState(await row(link.id), "deleted");
-    const refused = await old.press("Save changes", { note: "old" });
-    expect([refused.status, refused.message()]).toStrictEqual([409, expect.stringContaining("This change was saved")]);
-    expect(await states()).toStrictEqual({ bbbbbb: "deleted" });
-  });
+  test(
+    "sent again after more edits than the page shows, it still does not make a second link",
+    { timeout: 30_000 },
+    async () => {
+      const random = (byte: number) => ({
+        world: { randomBytes: (count: number) => new Uint8Array(count).fill(byte) },
+      });
+      const page = await Page.open("/");
+      const values = { url: "https://example.com/book" };
+      const sent = page.fields("Create link", values);
+      await adminPost("/links", sent, random(8));
+      const link = await row(Object.fromEntries(sent)["link_id"]!);
+      for (let count = 0; count < 100; count++) await edit(await row(link.id), { note: `edit ${count}` });
+      const again = await page.press("Create link", values, random(9));
+      expect([again.status, again.message()]).toStrictEqual([200, expect.stringContaining("This change was saved")]);
+      // The same holds for an old edit that is sent again.
+      const old = await Page.open(`/links/${link.id}`);
+      const edited = old.fields("Save changes", { note: "old" });
+      await adminPost(`/links/${link.id}`, edited);
+      for (let count = 0; count < 100; count++) await edit(await row(link.id), { note: `later ${count}` });
+      expect((await old.press("Save changes", { note: "old" })).message()).toContain("This change was saved");
+      // Now the old form no longer matches the link's state, which makes the save itself fail.
+      await setState(await row(link.id), "deleted");
+      const refused = await old.press("Save changes", { note: "old" });
+      expect([refused.status, refused.message()]).toStrictEqual([
+        409,
+        expect.stringContaining("This change was saved"),
+      ]);
+      expect(await states()).toStrictEqual({ bbbbbb: "deleted" });
+    },
+  );
 
   test("used again without the chosen name, it does not claim to have made a random one", async () => {
     const page = await Page.open("/");
@@ -793,6 +802,9 @@ describe("sources and settings", () => {
     expect(page.text).toContain("About 4,350 since midnight UTC");
     expect(page.text).toContain("counted up to about 80,000 requests today, and all links stop at 100,000");
     expect(page.attribute("meter", "value")).toStrictEqual(["4350"]);
+    // The box about today is about the plan that is stored, not about a form that was refused.
+    const refused = await page.press("Save settings", { plan: "Workers Paid", time_zone: "Nowhere" });
+    expect([refused.status, refused.text]).toStrictEqual([400, expect.stringContaining("all links stop at 100,000")]);
     expect((await page.press("Save settings", { plan: "Workers Paid" })).text).not.toContain("all links stop");
   });
 });

@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import encodeQR from "qr";
 import { describe, expect, test } from "vitest";
 import { LARGEST_FILE, readPixels } from "../../src/qr/image.ts";
+import { makeCode } from "../../src/qr/qr.ts";
 import { withFault } from "../support/faults.ts";
 import { Page } from "../support/page.ts";
 import { type Color, drawPng } from "../support/png.ts";
@@ -70,12 +71,29 @@ describe("the page for the design", () => {
       200, 90, 0, 255,
     ]);
     expect(preview(page)).toContain(`base64,${image}"`);
+    const noImage = () => Object.fromEntries(page.fields("Save design"))["no_image"];
+    expect(noImage()).toBeUndefined();
 
     page = await upload(page, null, { dark: "#102040" });
     expect(await stored()).toStrictEqual({ dark: "#102040", light: "#ffffff", image });
     page = await upload(page, null, { no_image: true });
     expect(await stored()).toStrictEqual({ dark: "#102040", light: "#ffffff", image: null });
     expect(shownImage(page)).toBe("");
+    expect(noImage()).toBe("on");
+  });
+
+  test("a link's page says how wide its own code has to be printed", async () => {
+    const link = await create("a-name-that-needs-a-larger-code-than-most-others");
+    const said = async () => (await Page.open(`/links/${link.id}`)).text;
+    const wide = async () => {
+      const { smallestMillimeters } = makeCode(`https://go.localhost/q/${link.name}`, await stored());
+      return `Print it at least ${(smallestMillimeters / 10).toFixed(1)} cm wide`;
+    };
+    const plain = await wide();
+    expect(await said()).toContain(plain);
+    await upload(await Page.open("/qr"), await drawPng(64, 64, disc));
+    expect(await wide()).not.toBe(plain);
+    expect(await said()).toContain(await wide());
   });
 
   test("saves nothing that phones cannot read, says why, and keeps what was typed", async () => {
