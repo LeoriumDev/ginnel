@@ -76,7 +76,8 @@ document.addEventListener("securitypolicyviolation", (event) => {
     address.search = new URLSearchParams(new FormData(sent));
     // With a "#" part, an address that is open already would not be loaded again.
     address.hash = "";
-    return location.assign(address);
+    location.assign(address);
+    return;
   }
   // "Changes saved" would contradict this one. A problem stays, because it can contain what was not saved earlier.
   document.querySelector(".message.done")?.remove();

@@ -390,7 +390,8 @@ test("light and dark can be switched, and the choice stays", async ({ page, cont
   await page.goto("/");
   if (!javaScriptEnabled) {
     expect(await look(page), "dark is the default, whatever the device uses").toBe("dark");
-    return expect(toggle).toBeHidden();
+    await expect(toggle).toBeHidden();
+    return;
   }
   await page.evaluate(() => localStorage.clear());
   await page.reload();

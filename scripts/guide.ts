@@ -65,7 +65,8 @@ export async function setup(tools: Tools, options: { check: boolean; deploy: boo
 
   const first = live === undefined || existsSync(UNFINISHED);
   if (!first && !options.deploy) {
-    return say("The tables are up to date. To use a changed program or changed settings, run: npm run deploy");
+    say("The tables are up to date. To use a changed program or changed settings, run: npm run deploy");
+    return;
   }
   // A first setup that stopped after the deployment only has to look again.
   let look = first && live !== undefined ? await lookFromOutside(tools, config) : undefined;
@@ -74,7 +75,10 @@ export async function setup(tools: Tools, options: { check: boolean; deploy: boo
     if (!tools.terminal) throw new Error("Nothing was deployed, because this needs a terminal.");
     if (first) {
       const answer = await ask(`Open Ginnel on ${config.LINK_HOST} and ${config.ADMIN_HOST} now? (yes/no)`);
-      if (!isYes(answer)) return say("Nothing was opened. Run npm run setup again when you are ready.");
+      if (!isYes(answer)) {
+        say("Nothing was opened. Run npm run setup again when you are ready.");
+        return;
+      }
       await mkdir(".wrangler", { recursive: true });
       await writeFile(UNFINISHED, "");
     }

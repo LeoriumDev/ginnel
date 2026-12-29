@@ -66,7 +66,10 @@ await main(async () => {
   }
   if (good.length > 5) console.log(`  … and ${good.length - 5} more`);
   if (problems.length > 0) console.log(`${problems.length} lines are left out, for the reasons above.`);
-  if (good.length === 0) return console.log("There is nothing to add.");
+  if (good.length === 0) {
+    console.log("There is nothing to add.");
+    return;
+  }
 
   const [now, by] = [new Date().toISOString(), `import of ${basename(file)}`];
   const ids = good.map(() => crypto.randomUUID() as string);
@@ -89,7 +92,8 @@ await main(async () => {
   checkRows(rowsWritten({ changes, clicks: [], sources: [], collections }), target, paid);
   if (!local) console.log("Cloudflare can stop answering your links for a moment while it saves them.");
   if (!yes && !/^y(?:es)?$/i.test(await tools.ask(`Add ${good.length} links? (yes/no)`))) {
-    return console.log("Nothing was changed.");
+    console.log("Nothing was changed.");
+    return;
   }
   await runSql(target, newLinksToSql({ changes, collections }));
   if ((await countSaved(target, by, now)) !== changes.length || (await countMismatches(target)) > 0) {
