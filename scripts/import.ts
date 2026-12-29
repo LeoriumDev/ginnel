@@ -41,7 +41,8 @@ await main(async () => {
   const target = { local, config };
   const [file] = positionals;
   if (file === undefined) throw new Error("Name the file, for example: npm run import -- links.csv");
-  const { vars } = await readSettings(config);
+  // A file can have no "vars", whatever its type says.
+  const settings: { vars?: Record<string, string> } = await readSettings(config);
   // A missing rule would let a link into the history that never works.
   if (!(await isComplete(target))) throw new Error("The database is not complete; see docs/runbook.md.");
   const existing = {
@@ -51,7 +52,7 @@ await main(async () => {
   const { used, unused, good, known, problems, hosts } = checkLinks(
     decode(await readFile(file)),
     columns,
-    [vars?.["LINK_HOST"], vars?.["ADMIN_HOST"]].map((host) => host?.trim().toLowerCase() ?? ""),
+    [settings.vars?.["LINK_HOST"], settings.vars?.["ADMIN_HOST"]].map((host) => host?.trim().toLowerCase() ?? ""),
     existing,
   );
 
@@ -72,17 +73,17 @@ await main(async () => {
   }
 
   const [now, by] = [new Date().toISOString(), `import of ${basename(file)}`];
-  const ids = good.map(() => crypto.randomUUID() as string);
-  const collections = good.flatMap(({ collection }, index) =>
-    collection === "" ? [] : [{ link_id: ids[index]!, name: collection }],
+  const added = good.map((link) => ({ ...link, id: crypto.randomUUID() as string }));
+  const collections = added.flatMap(({ id, collection }) =>
+    collection === "" ? [] : [{ link_id: id, name: collection }],
   );
-  const changes = good.map((link, index) => ({
+  const changes = added.map((link) => ({
     name: link.name,
     url: link.url,
     note: link.note,
     state: link.state,
     pass: link.pass,
-    link_id: ids[index]!,
+    link_id: link.id,
     version: 1,
     id: crypto.randomUUID(),
     previous_id: null,

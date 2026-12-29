@@ -157,7 +157,7 @@ async function hasTeam({ fetch }: Tools, team: string): Promise<boolean> {
 }
 
 async function findDatabase({ run, ask }: Tools): Promise<string> {
-  const name = (await readSettings(FILE)).d1_databases[0]!.database_name;
+  const name = (await readSettings(FILE)).d1_databases[0].database_name;
   const find = async () => {
     const all = JSON.parse(await run("wrangler", ["d1", "list", "--json"])) as { name: string; uuid: string }[];
     return all.find((database) => database.name === name)?.uuid;

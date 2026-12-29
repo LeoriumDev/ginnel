@@ -7,7 +7,8 @@ for (const button of document.querySelectorAll("[data-copy]")) {
   let timer;
   const show = (text) => {
     // Screen readers read the label instead of the text, so both change.
-    words.textContent = button.ariaLabel = text;
+    words.textContent = text;
+    button.ariaLabel = text;
     button.classList.toggle("copied", text === "Copied");
     clearTimeout(timer);
     timer = setTimeout(() => {

@@ -6,7 +6,7 @@ interface Settings {
   routes: (string | { pattern: string })[];
   workers_dev?: boolean;
   preview_urls?: boolean;
-  d1_databases: { database_name: string; database_id: string }[];
+  d1_databases: [{ database_name: string; database_id: string }];
 }
 
 /** Reads wrangler.jsonc, which has comments and commas that JSON does not allow. */

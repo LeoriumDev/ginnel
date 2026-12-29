@@ -77,7 +77,7 @@ export async function readBackup(target: Target): Promise<Backup> {
     created_at: new Date().toISOString(),
     // "schema" belongs to the database, not to its content.
     settings: Object.fromEntries(
-      settings.filter((row) => row["key"] !== "schema").map((row) => [row["key"], row["value"]]),
+      settings.filter((row) => row["key"] !== "schema").map((row) => [String(row["key"]), row["value"]]),
     ),
     // Settings and counts can be a moment older than the links.
     // Clicks are read before changes, so every counted link is already part of the changes.

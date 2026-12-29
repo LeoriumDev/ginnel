@@ -34,8 +34,12 @@ export const tools: Tools = {
         stdio: show ? "inherit" : ["ignore", "pipe", "pipe"],
       });
       let [output, errors] = ["", ""];
-      child.stdout?.setEncoding("utf8").on("data", (text: string) => (output += text));
-      child.stderr?.setEncoding("utf8").on("data", (text: string) => (errors += text));
+      child.stdout?.setEncoding("utf8").on("data", (text: string) => {
+        output += text;
+      });
+      child.stderr?.setEncoding("utf8").on("data", (text: string) => {
+        errors += text;
+      });
       child.on("error", reject);
       child.on("close", (code) => {
         if (code === 0) resolve(output);

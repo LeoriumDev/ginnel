@@ -204,9 +204,10 @@ export function linksToCsv({ changes, clicks, collections }: Backup): string {
   for (const click of clicks) {
     if (click.kind === "person") count.set(click.link_id, (count.get(click.link_id) ?? 0) + click.count);
   }
-  const links = [...Map.groupBy(changes, (change) => change.link_id)].map(([id, all]) => {
+  const links = [...Map.groupBy(changes, (change) => change.link_id)].flatMap(([id, all]) => {
     const sorted = all.toSorted((a, b) => a.version - b.version);
-    return { id, first: sorted[0]!, last: sorted.at(-1)! };
+    const [first, last] = [sorted[0], sorted.at(-1)];
+    return first && last ? [{ id, first, last }] : [];
   });
   return toCsv([
     ["name", "url", "note", "state", "pass", "collection", "clicks", "created_at", "changed_at"],

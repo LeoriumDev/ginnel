@@ -41,7 +41,8 @@ export async function toPng(code: Code): Promise<Uint8Array<ArrayBuffer>> {
     const line = new Uint8Array(rowBytes);
     for (let x = 0; x < size; x++) {
       // One bit per pixel, where 1 is white. The first byte of a line is PNG's filter type, 0.
-      if (!row[Math.floor(x / scale)]) line[1 + (x >> 3)]! |= 0x80 >> (x & 7);
+      const byte = 1 + (x >> 3);
+      if (!row[Math.floor(x / scale)]) line[byte] = (line[byte] ?? 0) | (0x80 >> (x & 7));
     }
     for (let y = 0; y < scale; y++) pixels.set(line, (moduleY * scale + y) * rowBytes);
   });

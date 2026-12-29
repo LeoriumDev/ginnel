@@ -161,12 +161,13 @@ async function linksPage(
 ) {
   const { db, now, config, newId } = c.env;
   let search: Search = SearchQuery.parse(c.req.query());
-  let [{ links, total, counts }, settings, requests, collections] = await Promise.all([
+  const [found, settings, requests, collections] = await Promise.all([
     searchLinks(db, search, config.LINK_HOST),
     readSettings(db),
     requestsToday(db, now()),
     listCollections(db),
   ]);
+  let { links, total, counts } = found;
   if (links.length === 0 && total > 0) {
     // The address names a page after the last one, for example because links on it were deleted.
     search = { ...search, page: Math.ceil(total / PAGE_SIZE) };
@@ -510,7 +511,8 @@ admin.post("/bulk/collect", async (c) => {
     return linksPage(c, { message: CHANGED_MEANWHILE, status: 409 });
   }
   // All of them come from one list, which only shows links of one state.
-  const state = (await getLink(c.env.db, link[0]!.id))?.state ?? "active";
+  const [first] = link;
+  const state = (first && (await getLink(c.env.db, first.id)))?.state ?? "active";
   return c.redirect(`/?${new URLSearchParams({ state, collection: name, done: "collection" }).toString()}`, 303);
 });
 
@@ -635,8 +637,8 @@ admin.post("/bulk/confirm", async (c) => {
       ? [{ linkId, changeId, previousId, by: c.var.email, at: now(), values: { ...valuesOf(link), state } }]
       : [];
   });
-  const outcome = changes.length === form.data.change.length && (await saveChanges(db, changes));
-  if (outcome && outcome.ok) return c.redirect(`/?state=${state}&done=bulk`, 303);
+  const saved = changes.length === form.data.change.length && (await saveChanges(db, changes)).ok;
+  if (saved) return c.redirect(`/?state=${state}&done=bulk`, 303);
   return linksPage(c, { message: CHANGED_MEANWHILE, status: 409 });
 });
 

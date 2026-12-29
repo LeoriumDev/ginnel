@@ -156,7 +156,8 @@ export async function countDays(
     counts.set(row.link_id, week);
     // After the time zone was moved, a click can belong to a day that has not started there yet.
     const index = days.indexOf(row.day);
-    week[index === -1 ? days.length - 1 : index]! += row.clicks;
+    const day = index === -1 ? days.length - 1 : index;
+    week[day] = (week[day] ?? 0) + row.clicks;
   }
   return counts;
 }
