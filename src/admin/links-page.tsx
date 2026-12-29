@@ -1,8 +1,8 @@
 import type { FC } from "hono/jsx";
 import { type Link, type ListedLink, PAGE_SIZE, type Search } from "../links/store.ts";
 import { LONGEST_URL, type State } from "../links/values.ts";
-import { formatDate, formatNumber } from "./format.ts";
 import { CopyButton, Bars, type Message, Name, Page } from "./layout.tsx";
+import type { Texts } from "./texts/index.ts";
 
 export interface NewLinkInput {
   url: string;
@@ -12,21 +12,11 @@ export interface NewLinkInput {
   changeId: string;
 }
 
-export const STATE_LABEL: Record<State, string> = { active: "Active", deleted: "Deleted", blocked: "Blocked" };
-
-export const ACTIONS = {
-  restore: { state: "active", label: "Make active", effect: "They will redirect again." },
-  delete: {
-    state: "deleted",
-    label: "Delete",
-    effect: "Visitors will see “This link does not exist”. You can bring them back at any time.",
-  },
-  block: {
-    state: "blocked",
-    label: "Block",
-    effect: "Visitors will see “This link was blocked”. Use this for dangerous links.",
-  },
-} as const satisfies Record<string, { state: State; label: string; effect: string }>;
+/** What can be done with several links at once, and the state it gives them. */
+export const ACTIONS = { restore: "active", delete: "deleted", block: "blocked" } as const satisfies Record<
+  string,
+  State
+>;
 export type Action = keyof typeof ACTIONS;
 
 function searchAddress(search: Search, change: Partial<Search>): string {
@@ -41,6 +31,7 @@ function searchAddress(search: Search, change: Partial<Search>): string {
 }
 
 export const LinksPage: FC<{
+  t: Texts;
   email: string;
   host: string;
   message?: Message | undefined;
@@ -58,29 +49,29 @@ export const LinksPage: FC<{
   /** Clicks per day of the last week, the oldest first. */
   clicks: Map<string, number[]>;
 }> = (props) => {
-  const { search, input } = props;
+  const { t, search, input } = props;
   const pages = Math.max(1, Math.ceil(props.total / PAGE_SIZE));
   const empty = props.counts.active + props.counts.deleted + props.counts.blocked === 0;
   return (
-    <Page title="Links" section="links" email={props.email} message={props.message}>
+    <Page t={t} title={t.list.title} section="links" email={props.email} message={props.message}>
       <div class="title">
-        <h1>Links</h1>
-        {!props.formOpen && <NewLinkButton />}
+        <h1>{t.list.title}</h1>
+        {!props.formOpen && <NewLinkButton t={t} />}
       </div>
       <form
         method="post"
         action="/links"
         id="new"
         class="create raised"
-        aria-label="New link"
+        aria-label={t.list.newLink}
         popover={props.formOpen ? undefined : "auto"}
       >
-        <h2>New link</h2>
+        <h2>{t.list.newLink}</h2>
         <input type="hidden" name="link_id" value={input.linkId} />
         <input type="hidden" name="change_id" value={input.changeId} />
         {/* No "maxlength": browsers silently cut a pasted text off there, and the link would lead somewhere else. */}
         <label>
-          Where should it lead?
+          {t.list.url}
           <input
             name="url"
             value={input.url}
@@ -94,48 +85,48 @@ export const LinksPage: FC<{
           />
         </label>
         <label>
-          Name <small>leave empty for a random one</small>
+          {t.list.name} <small>{t.list.nameHint}</small>
           <span class="prefixed">
             <span aria-hidden="true">{props.host}/</span>
             <input name="name" value={input.name} autocapitalize="none" autocomplete="off" spellcheck={false} />
           </span>
         </label>
         <label>
-          Note <small>only you see it</small>
+          {t.list.note} <small>{t.list.noteHint}</small>
           <input name="note" value={input.note} autocomplete="off" />
         </label>
         <div class="buttons">
           {props.formOpen ? (
             <a class="button secondary" href="/">
-              Cancel
+              {t.list.cancel}
             </a>
           ) : (
             <button type="button" class="secondary" popovertarget="new" popovertargetaction="hide">
-              Cancel
+              {t.list.cancel}
             </button>
           )}
-          <button type="submit">Create link</button>
+          <button type="submit">{t.list.create}</button>
         </div>
       </form>
 
       <div class="toolbar">
-        <nav class="segments" aria-label="Show links that are">
+        <nav class="segments" aria-label={t.list.tabs}>
           {(["active", "deleted", "blocked"] as const).map((state) => (
             <a href={searchAddress(search, { state })} aria-current={state === search.state ? "true" : undefined}>
-              {STATE_LABEL[state]} <span class="count">{formatNumber(props.counts[state])}</span>
+              {t.states[state]} <span class="count">{t.format.number(props.counts[state])}</span>
             </a>
           ))}
         </nav>
         <form method="get" action="/" class="search" role="search">
           <label>
-            <span class="hidden">Search</span>
-            <input type="search" name="text" value={search.text} maxlength={LONGEST_URL} placeholder="Search" />
+            <span class="hidden">{t.list.search}</span>
+            <input type="search" name="text" value={search.text} maxlength={LONGEST_URL} placeholder={t.list.search} />
           </label>
           {(props.collections.length > 0 || search.collection !== "") && (
             <label>
-              <span class="hidden">Collection</span>
+              <span class="hidden">{t.collection.label}</span>
               <select name="collection" data-submit>
-                <option value="">All collections</option>
+                <option value="">{t.list.allCollections}</option>
                 {[...new Set([...props.collections, ...(search.collection === "" ? [] : [search.collection])])].map(
                   (name) => (
                     <option value={name} selected={name === search.collection}>
@@ -147,22 +138,22 @@ export const LinksPage: FC<{
             </label>
           )}
           <label>
-            <span class="hidden">Sort by</span>
+            <span class="hidden">{t.list.sort}</span>
             <select name="sort" data-submit>
               <option value="newest" selected={search.sort === "newest"}>
-                Newest
+                {t.list.newest}
               </option>
               <option value="changed" selected={search.sort === "changed"}>
-                Last changed
+                {t.list.changed}
               </option>
               <option value="name" selected={search.sort === "name"}>
-                Name
+                {t.list.byName}
               </option>
             </select>
           </label>
           {search.state !== "active" && <input type="hidden" name="state" value={search.state} />}
           <button type="submit" class="secondary" data-without-script>
-            Search
+            {t.list.search}
           </button>
         </form>
       </div>
@@ -171,16 +162,16 @@ export const LinksPage: FC<{
         <div class="empty raised">
           {empty && search.text === "" && search.collection === "" ? (
             <>
-              <h2>No links yet</h2>
-              <p>A short link leads to a long address, and you can change where it leads at any time.</p>
-              {!props.formOpen && <NewLinkButton />}
+              <h2>{t.list.noLinks}</h2>
+              <p>{t.list.noLinksHint}</p>
+              {!props.formOpen && <NewLinkButton t={t} />}
             </>
           ) : search.text === "" && search.collection === "" ? (
-            <h2>No {STATE_LABEL[search.state].toLowerCase()} links</h2>
+            <h2>{t.list.none[search.state]}</h2>
           ) : (
             <>
-              <h2>No links match</h2>
-              <p>Try another word, or look under the other two tabs.</p>
+              <h2>{t.list.noMatch}</h2>
+              <p>{t.list.noMatchHint}</p>
             </>
           )}
         </div>
@@ -192,14 +183,14 @@ export const LinksPage: FC<{
                 <tr>
                   <th class="check">
                     <label class="all" hidden>
-                      <input type="checkbox" data-select-all aria-label="Select all links on this page" />
-                      <span aria-hidden="true">Select all</span>
+                      <input type="checkbox" data-select-all aria-label={t.list.selectPage} />
+                      <span aria-hidden="true">{t.list.selectAll}</span>
                     </label>
                   </th>
-                  <th>Link</th>
-                  <th class="remark">Note</th>
-                  <th class="date">Created</th>
-                  <th class="number">Clicks, 7 days</th>
+                  <th>{t.list.link}</th>
+                  <th class="remark">{t.list.note}</th>
+                  <th class="date">{t.list.created}</th>
+                  <th class="number">{t.list.clicks}</th>
                 </tr>
               </thead>
               <tbody>
@@ -210,7 +201,7 @@ export const LinksPage: FC<{
                         type="checkbox"
                         name="link"
                         value={`${link.id} ${link.change_id}`}
-                        aria-label={`Select ${link.name}`}
+                        aria-label={t.list.select(link.name)}
                       />
                     </td>
                     <td class="link">
@@ -222,7 +213,12 @@ export const LinksPage: FC<{
                           <a href={`/links/${link.id}`}>
                             <Name name={link.name} state={link.state} />
                           </a>
-                          <CopyButton text={`https://${props.host}/${link.name}`} label={link.name} class="mini" />
+                          <CopyButton
+                            t={t}
+                            text={`https://${props.host}/${link.name}`}
+                            label={t.list.copy(link.name)}
+                            class="mini"
+                          />
                           {link.collection !== null && <span class="badge">{link.collection}</span>}
                         </span>
                         <span class="target cut" title={link.url}>
@@ -235,12 +231,12 @@ export const LinksPage: FC<{
                         {link.note}
                       </span>
                     </td>
-                    <td class="date">{formatDate(link.created_at, props.timeZone, props.now)}</td>
-                    <td class="number" data-label="Clicks, 7 days">
+                    <td class="date">{t.format.date(link.created_at, props.timeZone, props.now)}</td>
+                    <td class="number" data-label={t.list.clicks}>
                       <span class="week">
                         <Bars values={props.clicks.get(link.id) ?? [0, 0, 0, 0, 0, 0, 0]} />
                         <span>
-                          {formatNumber((props.clicks.get(link.id) ?? []).reduce((sum, day) => sum + day, 0))}
+                          {t.format.number((props.clicks.get(link.id) ?? []).reduce((sum, day) => sum + day, 0))}
                         </span>
                       </span>
                     </td>
@@ -251,24 +247,22 @@ export const LinksPage: FC<{
           </div>
           <div class="below">
             <div class="bulk raised">
-              <label htmlFor="action">Selected links</label>
+              <label htmlFor="action">{t.list.selected}</label>
               <select id="action" name="action">
                 {(Object.keys(ACTIONS) as Action[])
-                  .filter((action) => ACTIONS[action].state !== search.state)
+                  .filter((action) => ACTIONS[action] !== search.state)
                   .map((action) => (
-                    <option value={action}>{ACTIONS[action].label}</option>
+                    <option value={action}>{t.bulk[action].label}</option>
                   ))}
-                <option value="collect">Put into a collection</option>
+                <option value="collect">{t.list.collect}</option>
               </select>
-              <button type="submit">Continue</button>
+              <button type="submit">{t.list.continue}</button>
             </div>
             {pages > 1 && (
-              <nav class="pages" aria-label="Pages">
-                {search.page > 1 && <a href={searchAddress(search, { page: search.page - 1 })}>Previous</a>}
-                <span>
-                  Page {search.page} of {pages}
-                </span>
-                {search.page < pages && <a href={searchAddress(search, { page: search.page + 1 })}>Next</a>}
+              <nav class="pages" aria-label={t.list.pages}>
+                {search.page > 1 && <a href={searchAddress(search, { page: search.page - 1 })}>{t.list.previous}</a>}
+                <span>{t.list.page(search.page, pages)}</span>
+                {search.page < pages && <a href={searchAddress(search, { page: search.page + 1 })}>{t.list.next}</a>}
               </nav>
             )}
           </div>
@@ -278,10 +272,10 @@ export const LinksPage: FC<{
   );
 };
 
-const NewLinkButton: FC = () => (
+const NewLinkButton: FC<{ t: Texts }> = ({ t }) => (
   <button type="button" popovertarget="new">
     <i class="icon plus" />
-    New link
+    {t.list.newLink}
   </button>
 );
 
@@ -290,36 +284,38 @@ const initial = (url: string): string => /^https?:\/\/(?:www\.)?(.)/u.exec(url)?
 
 const EXAMPLES = 5;
 
-export const BulkPage: FC<{ email: string; action: Action; links: { link: Link; changeId: string }[] }> = (props) => {
-  const { label, effect } = ACTIONS[props.action];
+export const BulkPage: FC<{
+  t: Texts;
+  email: string;
+  action: Action;
+  links: { link: Link; changeId: string }[];
+}> = ({ t, ...props }) => {
+  const texts = t.bulk[props.action];
   const count = props.links.length;
-  const what = count === 1 ? "1 link" : `${formatNumber(count)} links`;
   return (
-    <Page title={`${label} ${what}`} section="links" email={props.email}>
+    <Page t={t} title={texts.title(count)} section="links" email={props.email}>
       <div class="raised narrow">
-        <h1>
-          {label} {what}?
-        </h1>
-        <p>{effect}</p>
+        <h1>{texts.question(count)}</h1>
+        <p>{texts.effect}</p>
         <ul class="chosen">
           {props.links.slice(0, EXAMPLES).map(({ link }) => (
             <li>
               <Name name={link.name} state={link.state} />{" "}
-              {link.state !== "active" && <span class={`badge ${link.state}`}>{STATE_LABEL[link.state]}</span>}
+              {link.state !== "active" && <span class={`badge ${link.state}`}>{t.states[link.state]}</span>}
             </li>
           ))}
         </ul>
-        {count > EXAMPLES && <p>and {formatNumber(count - EXAMPLES)} more</p>}
+        {count > EXAMPLES && <p>{t.bulk.more(count - EXAMPLES)}</p>}
         <form method="post" action="/bulk/confirm" class="row">
           <input type="hidden" name="action" value={props.action} />
           {props.links.map(({ link, changeId }) => (
             <input type="hidden" name="change" value={`${link.id} ${link.change_id} ${changeId}`} />
           ))}
           <button type="submit" class={props.action === "restore" ? "" : "danger"}>
-            {label} {what}
+            {texts.title(count)}
           </button>
           <a class="button secondary" href="/">
-            Cancel
+            {t.list.cancel}
           </a>
         </form>
       </div>
@@ -329,6 +325,7 @@ export const BulkPage: FC<{ email: string; action: Action; links: { link: Link; 
 
 /** Asks which collection the selected links should be in. */
 export const CollectPage: FC<{
+  t: Texts;
   email: string;
   message?: Message | undefined;
   links: Link[];
@@ -337,14 +334,12 @@ export const CollectPage: FC<{
   collections: string[];
   /** What was typed, if it was refused. */
   name: string | undefined;
-}> = (props) => {
+}> = ({ t, ...props }) => {
   const [first = "", ...others] = new Set(props.links.map((link) => props.was.get(link.id) ?? ""));
   return (
-    <Page title="Collection" section="links" email={props.email} message={props.message}>
+    <Page t={t} title={t.collection.label} section="links" email={props.email} message={props.message}>
       <div class="raised narrow">
-        <h1>
-          Put {props.links.length === 1 ? "1 link" : `${formatNumber(props.links.length)} links`} into a collection
-        </h1>
+        <h1>{t.bulk.collect(props.links.length)}</h1>
         <ul class="chosen">
           {props.links.slice(0, EXAMPLES).map((link) => (
             <li>
@@ -352,22 +347,21 @@ export const CollectPage: FC<{
             </li>
           ))}
         </ul>
-        {props.links.length > EXAMPLES && <p>and {formatNumber(props.links.length - EXAMPLES)} more</p>}
+        {props.links.length > EXAMPLES && <p>{t.bulk.more(props.links.length - EXAMPLES)}</p>}
         <form method="post" action="/bulk/collect" class="stack">
           {props.links.map((link) => (
             <input type="hidden" name="link" value={`${link.id} ${props.was.get(link.id) ?? ""}`} />
           ))}
-          {others.length > 0 && (
-            <p>
-              These links are in different collections. Saving moves all of them, and an empty field takes all of them
-              out.
-            </p>
-          )}
-          <CollectionField name={props.name ?? (others.length > 0 ? "" : first)} collections={props.collections} />
+          {others.length > 0 && <p>{t.bulk.different}</p>}
+          <CollectionField
+            t={t}
+            name={props.name ?? (others.length > 0 ? "" : first)}
+            collections={props.collections}
+          />
           <div class="row">
-            <button type="submit">Save collection</button>
+            <button type="submit">{t.collection.save}</button>
             <a class="button secondary" href="/">
-              Cancel
+              {t.list.cancel}
             </a>
           </div>
         </form>
@@ -376,9 +370,9 @@ export const CollectPage: FC<{
   );
 };
 
-export const CollectionField: FC<{ name: string; collections: string[] }> = ({ name, collections }) => (
+export const CollectionField: FC<{ t: Texts; name: string; collections: string[] }> = ({ t, name, collections }) => (
   <label>
-    Collection <small>choose one or type a new name; leave empty for none</small>
+    {t.collection.label} <small>{t.collection.hint}</small>
     <input name="collection" value={name} list="collections" autocomplete="off" />
     <datalist id="collections">
       {collections.map((one) => (

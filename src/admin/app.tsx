@@ -6,11 +6,11 @@ import { addDays, dayIn, isTimeZone } from "../clicks/day.ts";
 import { addSource, countDays, listSources, readStatistics, removeSource } from "../clicks/store.ts";
 import { parseSource } from "../clicks/visitor.ts";
 import type { Config } from "../config.ts";
-import { type DestinationProblem, parseDestination } from "../links/destination.ts";
+import { parseDestination } from "../links/destination.ts";
 import { parseCollection } from "../links/collection-name.ts";
 import { getCollections, listCollections, setCollection } from "../links/collections.ts";
 import { ID } from "../links/id.ts";
-import { type NameProblem, RANDOM_LENGTH, looksRandom, parseName, randomName } from "../links/name.ts";
+import { RANDOM_LENGTH, looksRandom, parseName, randomName } from "../links/name.ts";
 import {
   type Link,
   type NewChange,
@@ -40,6 +40,7 @@ import type { Message } from "./layout.tsx";
 import { type EditInput, LinkPage, RANGES, fileName } from "./link-page.tsx";
 import { ACTIONS, BulkPage, CollectPage, LinksPage, type NewLinkInput } from "./links-page.tsx";
 import { ProblemPage, SettingsPage, SourcesPage, usageMessage } from "./other-pages.tsx";
+import { type Texts, textsFor } from "./texts/index.ts";
 
 interface AdminContext {
   config: Config;
@@ -50,51 +51,14 @@ interface AdminContext {
   newId: () => string;
 }
 
-type Env = { Bindings: AdminContext; Variables: { email: string } };
+/** "t" holds the texts in the language of this request. */
+type Env = { Bindings: AdminContext; Variables: { email: string; settings: Settings; t: Texts } };
 
 const id = z.string().regex(ID);
 const text = (longest: number) => z.string().trim().max(longest);
 /** Browsers send a line break as two characters but count it as one. The length is checked with a clear message. */
 const note = z.string().transform((value) => value.replaceAll("\r\n", "\n").trim());
-const NOTE_PROBLEM = "The note can have at most 1,000 characters.";
-
-const DONE: Record<string, string> = {
-  created: "Link created.",
-  repeated: "This form already created the link below.",
-  saved: "Changes saved.",
-  active: "The link works again.",
-  deleted: "Link deleted. It keeps its name, and you can bring it back at any time.",
-  blocked: "Link blocked. It stops at once.",
-  bulk: "Done.",
-  settings: "Settings saved.",
-  merged: "Settings saved. Some others were changed elsewhere since; the page shows the current values.",
-  collection: "Collection saved.",
-  added: "Source added.",
-  removed: "Source removed. Its old numbers stay.",
-};
-
-const NAME_PROBLEM: Record<NameProblem, string> = {
-  empty: "Enter a name.",
-  long: "The name can have at most 100 characters.",
-  characters:
-    "The name can use the letters a to z, digits and “-” between them. Use “/” for folders, as in docs/setup.",
-  reserved: "This name is used by the system. Names cannot be, or start with, “q/” or “cdn-cgi/”.",
-};
-
-const DESTINATION_PROBLEM: Record<DestinationProblem, string> = {
-  empty: "Enter the address the link should lead to.",
-  long: "The address is too long. The limit is 4,096 characters.",
-  invalid: "This is not a complete web address. An example is https://example.com/page.",
-  scheme: "Only addresses that start with http:// or https:// are allowed.",
-  login: "Remove the user name or password from the address. Such addresses are often used to deceive people.",
-  loop: "This address belongs to this link shortener itself, so the link would lead back here.",
-};
-
-const REFUSED: Record<string, string> = {
-  taken: "Another link has or once had this name. Names are never given to a second link.",
-  stale:
-    "Someone changed this link after you opened the page, so nothing was saved. The page now shows the current values.",
-};
+const problem = (words: string): Message => ({ kind: "problem", text: words });
 
 export const admin = new Hono<Env>();
 
@@ -111,22 +75,14 @@ admin.use(async (c, next) => {
   c.header("cross-origin-resource-policy", "same-origin");
   c.header("strict-transport-security", "max-age=31536000");
 
+  // Before the login is checked, and if the settings cannot be read, only the browser says which language to use.
+  const asked = c.req.header("accept-language");
+  c.set("t", textsFor("auto", asked));
   const identity = await identify(c.req.raw, c.env.config, c.env.keys);
   if ("refused" in identity) {
-    if (identity.refused === "unavailable") {
-      return c.html(
-        <ProblemPage
-          title="Try again in a moment"
-          text="Your login could not be checked, because Cloudflare did not answer."
-        />,
-        503,
-      );
-    }
-    const reason =
-      identity.refused === "person"
-        ? "You are logged in, but this address is not in the OWNER_EMAILS setting."
-        : "This page needs a login through Cloudflare Access. If you did not see a login page, Access does not protect this address yet.";
-    return c.html(<ProblemPage title="No access" text={reason} />, 403);
+    if (identity.refused === "unavailable") return c.html(<ProblemPage t={c.var.t} problem="notChecked" />, 503);
+    const reason = identity.refused === "person" ? "notOwner" : "noLogin";
+    return c.html(<ProblemPage t={c.var.t} problem={reason} />, 403);
   }
   c.set("email", identity.email);
 
@@ -136,8 +92,10 @@ admin.use(async (c, next) => {
     c.req.method !== "HEAD" &&
     c.req.header("origin") !== `https://${c.env.config.ADMIN_HOST}`
   ) {
-    return c.html(<ProblemPage title="Not sent" text="This request did not come from the admin page." />, 403);
+    return c.html(<ProblemPage t={c.var.t} problem="notSent" />, 403);
   }
+  c.set("settings", await readSettings(c.env.db));
+  c.set("t", textsFor(c.var.settings.language, asked));
   await next();
   return undefined;
 });
@@ -160,10 +118,10 @@ async function linksPage(
   options: { message?: Message; input?: NewLinkInput; status?: 200 | 400 | 409 } = {},
 ) {
   const { db, now, config, newId } = c.env;
+  const { t, settings } = c.var;
   let search: Search = SearchQuery.parse(c.req.query());
-  const [found, settings, requests, collections] = await Promise.all([
+  const [found, requests, collections] = await Promise.all([
     searchLinks(db, search, config.LINK_HOST),
-    readSettings(db),
     requestsToday(db, now()),
     listCollections(db),
   ]);
@@ -182,9 +140,10 @@ async function linksPage(
   );
   return c.html(
     <LinksPage
+      t={t}
       email={c.var.email}
       host={config.LINK_HOST}
-      message={options.message ?? done(c) ?? usageMessage(settings, requests)}
+      message={options.message ?? done(c) ?? usageMessage(t, settings, requests)}
       input={options.input ?? { url: "", name: "", note: "", linkId: newId(), changeId: newId() }}
       formOpen={options.input !== undefined}
       timeZone={settings.timeZone}
@@ -201,8 +160,7 @@ async function linksPage(
 }
 
 function done(c: Context<Env>): Message | undefined {
-  const key = c.req.query("done") ?? "";
-  const message = Object.hasOwn(DONE, key) ? DONE[key] : undefined;
+  const [, message] = Object.entries(c.var.t.done).find(([key]) => key === c.req.query("done")) ?? [];
   return message === undefined ? undefined : { kind: "done", text: message };
 }
 
@@ -222,6 +180,7 @@ const NewLink = z.object({ link_id: id, change_id: id, url: z.string(), name: z.
 
 admin.post("/links", async (c) => {
   const { db, config, newId, now, randomBytes } = c.env;
+  const { t, settings } = c.var;
   const form = NewLink.safeParse(await c.req.parseBody());
   if (!form.success) return badForm(c);
   const input: NewLinkInput = {
@@ -231,22 +190,21 @@ admin.post("/links", async (c) => {
     linkId: form.data.link_id,
     changeId: form.data.change_id,
   };
-  const refuse = (problem: string, status: 400 | 409 = 400) =>
+  const refuse = (words: string, status: 400 | 409 = 400) =>
     linksPage(c, {
-      message: { kind: "problem", text: problem },
+      message: problem(words),
       input: { ...input, linkId: newId(), changeId: newId() },
       status,
     });
 
   const destination = parseDestination(input.url, [config.LINK_HOST, config.ADMIN_HOST]);
-  if ("problem" in destination) return refuse(DESTINATION_PROBLEM[destination.problem]);
-  if (input.note.length > LONGEST_NOTE) return refuse(NOTE_PROBLEM);
+  if ("problem" in destination) return refuse(t.destinationProblems[destination.problem]);
+  if (input.note.length > LONGEST_NOTE) return refuse(t.problems.note);
 
   const random = input.name.trim() === "";
-  const { randomLength } = await readSettings(db);
   for (let attempt = 0; attempt < 5; attempt++) {
-    const parsed = parseName(random ? randomName(randomLength, randomBytes) : input.name);
-    if ("problem" in parsed) return refuse(NAME_PROBLEM[parsed.problem]);
+    const parsed = parseName(random ? randomName(settings.randomLength, randomBytes) : input.name);
+    if ("problem" in parsed) return refuse(t.nameProblems[parsed.problem]);
     const outcome = await saveChanges(db, [
       {
         linkId: input.linkId,
@@ -263,24 +221,18 @@ admin.post("/links", async (c) => {
     if (saved && looksRandom(saved.name) && saved.url === destination.url && saved.note === input.note) {
       return c.redirect(savedAddress(input.linkId, "repeated", input.changeId), 303);
     }
-    if (outcome.reason === "stale")
-      return refuse("This form was already used for a different link. Check the values and send it again.", 409);
-    if (!random) return refuse(REFUSED["taken"] ?? "", 409);
+    if (outcome.reason === "stale") return refuse(t.problems.formUsed, 409);
+    if (!random) return refuse(t.problems.taken, 409);
   }
-  return refuse("No free random name was found. Try again, or choose a name.", 409);
+  return refuse(t.problems.noRandomName, 409);
 });
 
 // --- One link
 
-const CHANGED_SINCE: Message = {
-  kind: "problem",
-  text: "This change was saved, but the link was changed again since. The page shows the current values.",
-};
-
 const day = z.iso.date().optional().catch(undefined);
 const onlyValue = z.string().max(100).optional().catch(undefined);
 const LinkQuery = z.object({
-  range: z.enum(Object.keys(RANGES) as [keyof typeof RANGES]).catch("28"),
+  range: z.enum(RANGES).catch("28"),
   from: day,
   to: day,
   unit: z.enum(["Day", "Week", "Month"]).optional().catch(undefined),
@@ -303,11 +255,11 @@ async function linkPage(
   options: { message?: Message; input?: EditInput; collection?: string; status?: 200 | 400 | 409 } = {},
 ) {
   const { db, config, now, newId } = c.env;
+  const { settings } = c.var;
   const view = LinkQuery.parse(c.req.query());
-  const [history, sources, settings, own, collections] = await Promise.all([
+  const [history, sources, own, collections] = await Promise.all([
     getHistory(db, known.id),
     listSources(db),
-    readSettings(db),
     getCollections(db, [known.id]),
     listCollections(db),
   ]);
@@ -318,6 +270,7 @@ async function linkPage(
   const code = makeCode(qrAddress(config, link));
   return c.html(
     <LinkPage
+      t={c.var.t}
       email={c.var.email}
       host={config.LINK_HOST}
       message={options.message ?? (await savedMessage(c, link))}
@@ -401,6 +354,7 @@ const Edit = z.object({
 
 admin.post("/links/:id", async (c) => {
   const { config, now } = c.env;
+  const { t } = c.var;
   const [link, form] = [await wantedLink(c), Edit.safeParse(await c.req.parseBody())];
   if (!link) return c.notFound();
   if (!form.success) return badForm(c);
@@ -411,14 +365,13 @@ admin.post("/links/:id", async (c) => {
     passAll: form.data.pass_all === "on",
     previousId: form.data.previous_id,
   };
-  const refuse = (problem: string) =>
-    linkPage(c, link, { message: { kind: "problem", text: problem }, input, status: 400 });
+  const refuse = (words: string) => linkPage(c, link, { message: problem(words), input, status: 400 });
 
   const destination = parseDestination(input.url, [config.LINK_HOST, config.ADMIN_HOST]);
-  if ("problem" in destination) return refuse(DESTINATION_PROBLEM[destination.problem]);
-  if (input.note.length > LONGEST_NOTE) return refuse(NOTE_PROBLEM);
+  if ("problem" in destination) return refuse(t.destinationProblems[destination.problem]);
+  if (input.note.length > LONGEST_NOTE) return refuse(t.problems.note);
   const name = parseName(input.name);
-  if ("problem" in name) return refuse(NAME_PROBLEM[name.problem]);
+  if ("problem" in name) return refuse(t.nameProblems[name.problem]);
 
   return save(
     c,
@@ -463,11 +416,6 @@ admin.post("/links/:id/state", async (c) => {
   );
 });
 
-const COLLECTION_PROBLEM: Message = {
-  kind: "problem",
-  text: "The name of a collection can have at most 50 characters.",
-};
-
 const NewCollection = z.object({ collection: z.string(), was: z.string() });
 
 admin.post("/links/:id/collection", async (c) => {
@@ -475,14 +423,11 @@ admin.post("/links/:id/collection", async (c) => {
   if (!link) return c.notFound();
   if (!form.success) return badForm(c);
   const { collection, was } = form.data;
+  const { problems } = c.var.t;
   const name = parseCollection(collection);
-  if (name === undefined) return linkPage(c, link, { message: COLLECTION_PROBLEM, collection, status: 400 });
+  if (name === undefined) return linkPage(c, link, { message: problem(problems.collection), collection, status: 400 });
   if (!(await setCollection(c.env.db, [{ id: link.id, was }], name))) {
-    const message: Message = {
-      kind: "problem",
-      text: `Not saved: the collection was changed elsewhere since. The page shows it as it is now. You chose “${name}”.`,
-    };
-    return linkPage(c, link, { message, status: 409 });
+    return linkPage(c, link, { message: problem(problems.collectionStale(name)), status: 409 });
   }
   return c.redirect(savedAddress(link.id, "collection", link.change_id), 303);
 });
@@ -505,10 +450,10 @@ admin.post("/bulk/collect", async (c) => {
       c.env.db,
       link.map((one) => one.id),
     );
-    return collectPage(c, links, { message: COLLECTION_PROBLEM, name: collection });
+    return collectPage(c, links, { message: problem(c.var.t.problems.collection), name: collection });
   }
   if (!(await setCollection(c.env.db, link, name))) {
-    return linksPage(c, { message: CHANGED_MEANWHILE, status: 409 });
+    return linksPage(c, { message: problem(c.var.t.problems.changedMeanwhile), status: 409 });
   }
   // All of them come from one list, which only shows links of one state.
   const [first] = link;
@@ -516,7 +461,7 @@ admin.post("/bulk/collect", async (c) => {
   return c.redirect(`/?${new URLSearchParams({ state, collection: name, done: "collection" }).toString()}`, 303);
 });
 
-async function collectPage(c: Context<Env>, links: Link[], problem?: { message: Message; name: string }) {
+async function collectPage(c: Context<Env>, links: Link[], refused?: { message: Message; name: string }) {
   const [was, collections] = [
     await getCollections(
       c.env.db,
@@ -526,21 +471,24 @@ async function collectPage(c: Context<Env>, links: Link[], problem?: { message: 
   ];
   return c.html(
     <CollectPage
+      t={c.var.t}
       email={c.var.email}
-      message={problem?.message}
+      message={refused?.message}
       links={links}
       was={was}
-      name={problem?.name}
+      name={refused?.name}
       collections={collections}
     />,
-    problem ? 400 : 200,
+    refused ? 400 : 200,
   );
 }
 
 async function savedMessage(c: Context<Env>, link: Link): Promise<Message | undefined> {
   const change = c.req.query("change");
   if (change === link.change_id) return done(c);
-  return change !== undefined && (await getChange(c.env.db, link.id, change)) ? CHANGED_SINCE : undefined;
+  return change !== undefined && (await getChange(c.env.db, link.id, change))
+    ? problem(c.var.t.problems.changedSince)
+    : undefined;
 }
 
 /** The message is tied to the change it is about, so an old address cannot claim something that is no longer true. */
@@ -553,10 +501,11 @@ function valuesOf(link: Link): Values {
 }
 
 async function save(c: Context<Env>, link: Link, change: NewChange, message: string, input?: EditInput) {
+  const { problems } = c.var.t;
   const outcome = await saveChanges(c.env.db, [change]);
   if (outcome.ok) return c.redirect(savedAddress(link.id, message, change.changeId), 303);
   if (outcome.reason === "taken" && input) {
-    return linkPage(c, link, { message: { kind: "problem", text: REFUSED["taken"] ?? "" }, input, status: 409 });
+    return linkPage(c, link, { message: problem(problems.taken), input, status: 409 });
   }
   const saved = await getChange(c.env.db, link.id, change.changeId);
   // The back button brings back a form with a used ID. Its new content was not saved, only the old.
@@ -564,11 +513,11 @@ async function save(c: Context<Env>, link: Link, change: NewChange, message: str
     saved &&
     (input ? sameValues({ ...saved, state: change.values.state }, change.values) : saved.state === change.values.state)
   ) {
-    return linkPage(c, link, { message: CHANGED_SINCE, status: 409 });
+    return linkPage(c, link, { message: problem(problems.changedSince), status: 409 });
   }
-  const pass = `Pass on every value visitors add after “?”: ${input?.passAll ? "yes" : "no"}`;
-  const mine = input ? `\nYour version was:\n${input.name}\n${input.url}\n${input.note}\n${pass}` : "";
-  return linkPage(c, link, { message: { kind: "problem", text: `${REFUSED["stale"]}${mine}` }, status: 409 });
+  const pass = input?.passAll ? problems.passedAll : problems.passedCampaign;
+  const mine = input ? [problems.yours, input.name, input.url, input.note, pass] : [];
+  return linkPage(c, link, { message: problem([problems.stale, ...mine].join("\n")), status: 409 });
 }
 
 // --- Several links at once
@@ -581,10 +530,6 @@ const ids = <T extends [typeof id, ...(typeof id)[]]>(shape: T) =>
     .transform((value) => value.split(" "))
     .pipe(z.tuple(shape));
 const Bulk = z.object({ action: actionName.or(z.literal("collect")), link: z.array(ids([id, id])).max(50) });
-const CHANGED_MEANWHILE: Message = {
-  kind: "problem",
-  text: "One of these links was changed or is gone, so nothing was changed just now. Check the list and select them again.",
-};
 
 admin.post("/bulk", async (c) => {
   const body = await c.req.parseBody({ all: true });
@@ -597,14 +542,18 @@ admin.post("/bulk", async (c) => {
   );
   const seen = new Map(form.data.link);
   if (found.length !== seen.size || found.some((link) => seen.get(link.id) !== link.change_id)) {
-    return linksPage(c, { message: CHANGED_MEANWHILE, status: 409 });
+    return linksPage(c, { message: problem(c.var.t.problems.changedMeanwhile), status: 409 });
   }
-  const links = action === "collect" ? found : found.filter((link) => link.state !== ACTIONS[action].state);
-  if (links.length === 0)
-    return linksPage(c, { message: { kind: "problem", text: "Select at least one link first." }, status: 400 });
+  const links = action === "collect" ? found : found.filter((link) => link.state !== ACTIONS[action]);
+  if (links.length === 0) return linksPage(c, { message: problem(c.var.t.problems.nothingSelected), status: 400 });
   if (action === "collect") return collectPage(c, links);
   return c.html(
-    <BulkPage email={c.var.email} action={action} links={links.map((link) => ({ link, changeId: c.env.newId() }))} />,
+    <BulkPage
+      t={c.var.t}
+      email={c.var.email}
+      action={action}
+      links={links.map((link) => ({ link, changeId: c.env.newId() }))}
+    />,
   );
 });
 
@@ -621,7 +570,7 @@ admin.post("/bulk/confirm", async (c) => {
   const body = await c.req.parseBody({ all: true });
   const form = BulkConfirm.safeParse({ action: body["action"], change: [body["change"] ?? []].flat() });
   if (!form.success) return badForm(c);
-  const { state } = ACTIONS[form.data.action];
+  const state = ACTIONS[form.data.action];
   const links = new Map(
     (
       await getLinks(
@@ -639,26 +588,23 @@ admin.post("/bulk/confirm", async (c) => {
   });
   const saved = changes.length === form.data.change.length && (await saveChanges(db, changes)).ok;
   if (saved) return c.redirect(`/?state=${state}&done=bulk`, 303);
-  return linksPage(c, { message: CHANGED_MEANWHILE, status: 409 });
+  return linksPage(c, { message: problem(c.var.t.problems.changedMeanwhile), status: 409 });
 });
 
 // --- Sources and settings
 
-admin.get("/sources", async (c) =>
-  c.html(<SourcesPage email={c.var.email} message={done(c)} sources={await listSources(c.env.db)} />),
-);
+async function sourcesPage(c: Context<Env>, message: Message | undefined, status: 200 | 400 = 200) {
+  const sources = await listSources(c.env.db);
+  return c.html(<SourcesPage t={c.var.t} email={c.var.email} message={message} sources={sources} />, status);
+}
+
+admin.get("/sources", (c) => sourcesPage(c, done(c)));
 
 admin.post("/sources", async (c) => {
   const form = z.object({ name: z.string(), action: z.enum(["add", "remove"]) }).safeParse(await c.req.parseBody());
   if (!form.success) return badForm(c);
   const name = parseSource(form.data.name);
-  if (name === undefined) {
-    const message: Message = {
-      kind: "problem",
-      text: "A source can use the letters a to z, digits and “-”, at most 32 characters.",
-    };
-    return c.html(<SourcesPage email={c.var.email} message={message} sources={await listSources(c.env.db)} />, 400);
-  }
+  if (name === undefined) return sourcesPage(c, problem(c.var.t.problems.source), 400);
   await (form.data.action === "add" ? addSource : removeSource)(c.env.db, name);
   return c.redirect(`/sources?done=${form.data.action === "add" ? "added" : "removed"}`, 303);
 });
@@ -668,14 +614,15 @@ async function settingsPage(
   message: Message | undefined,
   typed?: { settings: Settings; was: SettingValues },
 ) {
-  const [settings, requests] = await Promise.all([readSettings(c.env.db), requestsToday(c.env.db, c.env.now())]);
+  const { settings } = c.var;
   return c.html(
     <SettingsPage
+      t={c.var.t}
       email={c.var.email}
       message={message}
       settings={typed?.settings ?? settings}
       was={typed?.was ?? toValues(settings)}
-      requests={requests}
+      requests={await requestsToday(c.env.db, c.env.now())}
       zones={Intl.supportedValuesOf("timeZone")}
     />,
     typed ? 400 : 200,
@@ -709,13 +656,12 @@ admin.post("/settings", async (c) => {
   if (statistics === "off" && form.data.details !== undefined) form.data.details = "off";
   if (!isTimeZone(time_zone)) {
     // What the form did not send stays as it is stored.
-    const stored = toValues(await readSettings(c.env.db));
+    const stored = toValues(c.var.settings);
     const typed = Object.fromEntries(Object.entries(form.data).filter(([, value]) => value !== undefined));
-    return settingsPage(
-      c,
-      { kind: "problem", text: "This time zone is not known. An example is Asia/Taipei." },
-      { settings: { ...toSettings({ ...stored, ...typed }), timeZone: time_zone }, was: { ...stored, ...was } },
-    );
+    return settingsPage(c, problem(c.var.t.problems.timeZone), {
+      settings: { ...toSettings({ ...stored, ...typed }), timeZone: time_zone },
+      was: { ...stored, ...was },
+    });
   }
   // Only what was changed in this form, so an old tab cannot turn statistics back on by accident.
   const sent = SETTING_KEYS.filter((key) => form.data[key] !== undefined);
@@ -727,30 +673,12 @@ admin.post("/settings", async (c) => {
 });
 
 function badForm(c: Context<Env>) {
-  return c.html(
-    <ProblemPage
-      title="Not saved"
-      text="The form was incomplete. Go back, reload the page and try again."
-      email={c.var.email}
-    />,
-    400,
-  );
+  return c.html(<ProblemPage t={c.var.t} problem="badForm" email={c.var.email} />, 400);
 }
 
-admin.notFound((c) =>
-  c.html(
-    <ProblemPage title="Page not found" text="Nothing is here." {...(c.var.email ? { email: c.var.email } : {})} />,
-    404,
-  ),
-);
+admin.notFound((c) => c.html(<ProblemPage t={c.var.t} problem="notFound" email={c.var.email} />, 404));
 
 admin.onError((error, c) => {
   console.error("Admin page failed:", error.message);
-  return c.html(
-    <ProblemPage
-      title="Something went wrong"
-      text="Nothing may have been saved. Go back, reload the page and check before trying again."
-    />,
-    500,
-  );
+  return c.html(<ProblemPage t={c.var.t} problem="broken" />, 500);
 });

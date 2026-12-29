@@ -1,31 +1,49 @@
 import type { Share } from "../clicks/store.ts";
 
-const numbers = new Intl.NumberFormat("en");
-export const formatNumber = (value: number): string => numbers.format(value);
-
-// Making a formatter takes far longer than using it, and one page can show a hundred dates.
-const kept = new Map<string, Intl.DateTimeFormat>();
-function format(moment: string, options: Intl.DateTimeFormatOptions): string {
-  const key = JSON.stringify(options);
-  const formatter = kept.get(key) ?? new Intl.DateTimeFormat("en-GB", options);
-  kept.set(key, formatter);
-  return formatter.format(new Date(moment));
+export interface Formats {
+  number: (value: number) => string;
+  /** A day and a time. */
+  moment: (iso: string, timeZone: string) => string;
+  /** The day something happened, with the year only if it is not this year. */
+  date: (iso: string, timeZone: string, now: Date) => string;
+  /** A calendar day such as "2026-12-24", which has no time zone. */
+  day: (day: string, options: Intl.DateTimeFormatOptions) => string;
+  /** The name of a country by its two letters. */
+  country: (code: string) => string;
 }
 
-export function formatMoment(iso: string, timeZone: string): string {
-  return format(iso, { timeZone, dateStyle: "medium", timeStyle: "short" });
-}
+/** Writes numbers, dates and countries as a language does. "dates" can name another variant of it for dates. */
+export function formatsFor(language: string, dates = language): Formats {
+  // Making a formatter takes far longer than using it, and one page can show a hundred dates. Each is made when it is
+  // first needed, so that a redirect and the other languages do not wait for it.
+  const kept = new Map<string, Intl.DateTimeFormat>();
+  let numbers: Intl.NumberFormat | undefined;
+  let countries: Intl.DisplayNames | undefined;
 
-/** Days are calendar days without a time zone, so they are formatted in UTC. */
-function formatDay(day: string, options: Intl.DateTimeFormatOptions): string {
-  return format(`${day}T00:00:00Z`, { timeZone: "UTC", ...options });
-}
-
-/** The day something happened, with the year only if it is not this year. */
-export function formatDate(iso: string, timeZone: string, now: Date): string {
-  const year = (moment: string) => format(moment, { timeZone, year: "numeric" });
-  const thisYear = year(iso) === year(now.toISOString());
-  return format(iso, { timeZone, day: "numeric", month: "short", ...(thisYear ? {} : { year: "numeric" }) });
+  const format = (moment: string, options: Intl.DateTimeFormatOptions): string => {
+    const key = JSON.stringify(options);
+    const formatter = kept.get(key) ?? new Intl.DateTimeFormat(dates, options);
+    kept.set(key, formatter);
+    return formatter.format(new Date(moment));
+  };
+  return {
+    number: (value) => (numbers ??= new Intl.NumberFormat(language)).format(value),
+    moment: (iso, timeZone) => format(iso, { timeZone, dateStyle: "medium", timeStyle: "short" }),
+    date: (iso, timeZone, now) => {
+      const year = (moment: string) => format(moment, { timeZone, year: "numeric" });
+      const thisYear = year(iso) === year(now.toISOString());
+      return format(iso, { timeZone, day: "numeric", month: "short", ...(thisYear ? {} : { year: "numeric" }) });
+    },
+    day: (day, options) => format(`${day}T00:00:00Z`, { timeZone: "UTC", ...options }),
+    country: (code) => {
+      try {
+        return (countries ??= new Intl.DisplayNames(language, { type: "region", fallback: "code" })).of(code) ?? code;
+      } catch {
+        // An imported count can carry a code that is not a country.
+        return code;
+      }
+    },
+  };
 }
 
 /** The two letters of a country as its flag. Systems without flags show the letters. */
@@ -40,23 +58,13 @@ export function scaleTop(highest: number): number {
   return ([2, 4, 6, 8, 10].find((step) => step * power >= highest) ?? 10) * power;
 }
 
-const countries = new Intl.DisplayNames("en", { type: "region", fallback: "code" });
-export function formatCountry(code: string): string {
-  if (code === "") return "Unknown";
-  if (code === "T1") return "Tor network";
-  try {
-    return countries.of(code) ?? code;
-  } catch {
-    // An imported count can carry a code that is not a country.
-    return code;
-  }
-}
-
 export interface Bar {
+  /** The day, the month, or the first day of the week. */
   label: string;
   clicks: number;
 }
 
+/** Also a value in addresses, so it is never translated. */
 export type Unit = "Day" | "Week" | "Month";
 
 /** What a bar can stand for in a range of so many days: more than one bar, but not so many that they are too thin. */
@@ -69,7 +77,7 @@ export function possibleUnits(days: number): Unit[] {
 }
 
 /** Joins days into weeks or months, if that is wanted or the range is too long for one bar per day. */
-export function toBars(days: readonly Share[], wanted?: Unit): { unit: Unit; bars: Bar[] } {
+export function toBars(days: readonly Share[], formatDay: Formats["day"], wanted?: Unit): { unit: Unit; bars: Bar[] } {
   const usual = days.length <= 45 ? "Day" : days.length <= 200 ? "Week" : "Month";
   const unit = wanted && possibleUnits(days.length).includes(wanted) ? wanted : usual;
   const bars = new Map<string, Bar>();
@@ -93,7 +101,7 @@ export function toBars(days: readonly Share[], wanted?: Unit): { unit: Unit; bar
               // The same day of two years would look the same.
               ...(days.length > 364 ? { year: "numeric" } : {}),
             });
-      bars.set(key, { label: unit === "Week" ? `Week of ${label}` : label, clicks: day.clicks });
+      bars.set(key, { label, clicks: day.clicks });
     }
   });
   return { unit, bars: [...bars.values()] };

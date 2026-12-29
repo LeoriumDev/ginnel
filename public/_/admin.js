@@ -1,26 +1,28 @@
 // The pages work without this file. It adds copy buttons, "select all", sorting without a button, light and dark, and a
-// message when a form could not be sent.
+// message when a form could not be sent. The texts it shows come from the page, which knows the language.
+const texts = document.body.dataset;
 for (const button of document.querySelectorAll("[data-copy]")) {
   button.hidden = false;
   const label = button.ariaLabel;
   const words = button.querySelector("span");
+  const copy = words.textContent;
   let timer;
-  const show = (text) => {
+  const show = (text, copied) => {
     // Screen readers read the label instead of the text, so both change.
     words.textContent = text;
     button.ariaLabel = text;
-    button.classList.toggle("copied", text === "Copied");
+    button.classList.toggle("copied", copied);
     clearTimeout(timer);
     timer = setTimeout(() => {
-      words.textContent = "Copy";
+      words.textContent = copy;
       button.ariaLabel = label;
       button.classList.remove("copied");
     }, 2000);
   };
   button.addEventListener("click", () => {
     navigator.clipboard.writeText(button.dataset.copy).then(
-      () => show("Copied"),
-      () => show("Not allowed"),
+      () => show(texts.copied, true),
+      () => show(texts.copyRefused, false),
     );
   });
 }
@@ -87,9 +89,8 @@ document.addEventListener("securitypolicyviolation", (event) => {
   notice.className = "message problem";
   notice.role = "alert";
   const login = document.createElement("a");
-  Object.assign(login, { href: "/", target: "_blank", textContent: "Log in" });
-  notice.append("Your login ended before this was confirmed as saved. What you typed is still here. ", login);
-  notice.append(" in a new tab, then come back and press the button again.");
+  Object.assign(login, { href: "/", target: "_blank", textContent: texts.logIn });
+  notice.append(texts.loginEnded, login, texts.loginEndedNext);
   // An open popover covers the rest of the page.
   (sent.matches(":popover-open") ? sent : document.querySelector("main")).prepend(notice);
   // In the middle, because on a phone the menu covers the top.

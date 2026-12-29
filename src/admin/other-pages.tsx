@@ -2,27 +2,29 @@ import type { FC } from "hono/jsx";
 import { RANDOM_LENGTH } from "../links/name.ts";
 import { SETTING_KEYS, type SettingValues, type Settings } from "../settings.ts";
 import { FREE_COUNTED_REQUESTS, FREE_DAILY_REQUESTS } from "../usage.ts";
-import { formatNumber } from "./format.ts";
 import { type Message, Page } from "./layout.tsx";
+import { LANGUAGES, type Texts } from "./texts/index.ts";
 
-export const SourcesPage: FC<{ email: string; message?: Message | undefined; sources: string[] }> = (props) => (
-  <Page title="Sources" section="sources" email={props.email} message={props.message}>
-    <h1>Sources</h1>
-    <p class="lead">
-      A source is a place where you share links. Each link then gets one address per source, such as{" "}
-      <code>?tag=discord</code>, and its page shows which one brought the clicks.
-    </p>
+export const SourcesPage: FC<{
+  t: Texts;
+  email: string;
+  message?: Message | undefined;
+  sources: string[];
+}> = ({ t, ...props }) => (
+  <Page t={t} title={t.sources.title} section="sources" email={props.email} message={props.message}>
+    <h1>{t.sources.title}</h1>
+    <p class="lead">{t.sources.lead()}</p>
     <form method="post" action="/sources" class="inline raised">
       <label>
-        New source <small>letters, digits and “-”</small>
+        {t.sources.name} <small>{t.sources.nameHint}</small>
         <input name="name" required autocapitalize="none" spellcheck={false} />
       </label>
       <button type="submit" name="action" value="add">
-        Add source
+        {t.sources.add}
       </button>
     </form>
     {props.sources.length === 0 ? (
-      <p class="empty raised">No sources yet. Common ones are youtube, discord, instagram and newsletter.</p>
+      <p class="empty raised">{t.sources.none}</p>
     ) : (
       <ul class="sources panel">
         {props.sources.map((source) => (
@@ -30,22 +32,20 @@ export const SourcesPage: FC<{ email: string; message?: Message | undefined; sou
             <code>{source}</code>
             <form method="post" action="/sources">
               <input type="hidden" name="name" value={source} />
-              <button type="submit" name="action" value="remove" class="quiet" aria-label={`Remove ${source}`}>
-                Remove
+              <button type="submit" name="action" value="remove" class="quiet" aria-label={t.sources.removeOne(source)}>
+                {t.sources.remove}
               </button>
             </form>
           </li>
         ))}
       </ul>
     )}
-    <p class="hint">
-      Tags that are not on this list are counted together as “Unknown tag”. That way strangers cannot write text into
-      your statistics. Removing a source keeps its old numbers.
-    </p>
+    <p class="hint">{t.sources.hint}</p>
   </Page>
 );
 
 export const SettingsPage: FC<{
+  t: Texts;
   email: string;
   message?: Message | undefined;
   /** What the form shows. */
@@ -54,39 +54,33 @@ export const SettingsPage: FC<{
   was: SettingValues;
   requests: number;
   zones: readonly string[];
-}> = (props) => {
+}> = ({ t, ...props }) => {
   return (
-    <Page title="Settings" section="settings" email={props.email} message={props.message}>
-      <h1>Settings</h1>
+    <Page t={t} title={t.settings.title} section="settings" email={props.email} message={props.message}>
+      <h1>{t.settings.title}</h1>
       <form method="post" action="/settings" class="options raised">
         {SETTING_KEYS.map((key) => (
           <input type="hidden" name={`was_${key}`} value={props.was[key]} />
         ))}
         <fieldset>
-          <legend>Statistics</legend>
+          <legend>{t.settings.statistics}</legend>
           <label class="choice tile">
             <input type="radio" name="statistics" value="basic" checked={props.settings.statistics === "basic"} />
             <span>
-              Basic
-              <small>
-                Daily counts per link: country, kind of device, your sources, and whether the QR address was used.
-                Nothing about single visits.
-              </small>
+              {t.settings.basic}
+              <small>{t.settings.basicHint}</small>
             </span>
           </label>
           <label class="choice tile">
             <input type="radio" name="statistics" value="off" checked={props.settings.statistics === "off"} />
             <span>
-              Off
-              <small>
-                Nothing about visits to a link is stored. Numbers you already have stay. Only the total of all requests
-                is still estimated.
-              </small>
+              {t.settings.off}
+              <small>{t.settings.offHint}</small>
             </span>
           </label>
         </fieldset>
         <label>
-          Time zone <small>decides when a day starts, for new clicks only</small>
+          {t.settings.timeZone} <small>{t.settings.timeZoneHint}</small>
           <input
             name="time_zone"
             value={props.settings.timeZone}
@@ -102,10 +96,8 @@ export const SettingsPage: FC<{
           </datalist>
         </label>
         <label>
-          Length of random names{" "}
-          <small>
-            {RANDOM_LENGTH.shortest} to {RANDOM_LENGTH.longest} characters. Short ones are easier to guess
-          </small>
+          {t.settings.randomLength}{" "}
+          <small>{t.settings.randomLengthHint(RANDOM_LENGTH.shortest, RANDOM_LENGTH.longest)}</small>
           <input
             type="number"
             name="random_length"
@@ -116,36 +108,50 @@ export const SettingsPage: FC<{
           />
         </label>
         <label>
-          Cloudflare plan <small>of the account Ginnel runs in</small>
+          {t.settings.plan} <small>{t.settings.planHint}</small>
           <select name="plan">
             <option value="free" selected={props.settings.plan === "free"}>
-              Free
+              {t.settings.free}
             </option>
             <option value="paid" selected={props.settings.plan === "paid"}>
-              Workers Paid
+              {t.settings.paid}
             </option>
           </select>
         </label>
         <label>
-          Search engines <small>may they list your short links?</small>
+          {t.settings.searchEngines} <small>{t.settings.searchEnginesHint}</small>
           <select name="search_engines">
             <option value="hide" selected={props.settings.searchEngines === "hide"}>
-              Ask them not to
+              {t.settings.hide}
             </option>
             <option value="show" selected={props.settings.searchEngines === "show"}>
-              Allow it
+              {t.settings.show}
             </option>
           </select>
         </label>
-        <button type="submit">Save settings</button>
+        <label>
+          {t.settings.language} <small>{t.settings.languageHint}</small>
+          <select name="language">
+            <option value="auto" selected={props.settings.language === "auto"}>
+              {t.settings.automatic}
+            </option>
+            {/* Each language is called what its readers call it, so everyone finds theirs. */}
+            {Object.entries(LANGUAGES).map(([language, { name }]) => (
+              <option value={language} selected={props.settings.language === language}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="submit">{t.settings.save}</button>
       </form>
 
       <section class="raised setting">
-        <h2 id="requests">Today’s requests</h2>
+        <h2 id="requests">{t.settings.requests}</h2>
         <p>
-          About <strong>{formatNumber(props.requests)}</strong> since midnight UTC.
-          {props.settings.plan === "free" &&
-            ` On the free plan, clicks are counted up to about ${formatNumber(FREE_COUNTED_REQUESTS)} requests a day, and all links stop at ${formatNumber(FREE_DAILY_REQUESTS)}, until the next midnight UTC.`}
+          {props.settings.plan === "free"
+            ? t.settings.requestsFree(props.requests, FREE_COUNTED_REQUESTS, FREE_DAILY_REQUESTS)
+            : t.settings.requestsPaid(props.requests)}
         </p>
         {props.settings.plan === "free" && (
           <meter
@@ -163,32 +169,33 @@ export const SettingsPage: FC<{
       </section>
 
       <section class="raised setting">
-        <h2>Backup</h2>
-        <p>
-          In the project folder, <code>npm run backup</code> saves every link, its history and all counts to a file. A
-          backup on the same account does not help if the account is lost, so keep the file somewhere else.
-        </p>
+        <h2>{t.settings.backup}</h2>
+        <p>{t.settings.backupText()}</p>
       </section>
     </Page>
   );
 };
 
 /** Warns the owner once the free plan's limits come close. */
-export function usageMessage(settings: Settings, requests: number): Message | undefined {
+export function usageMessage(t: Texts, settings: Settings, requests: number): Message | undefined {
   if (settings.plan === "paid" || requests < FREE_DAILY_REQUESTS / 2) return undefined;
-  const counting =
+  const text =
     requests < FREE_COUNTED_REQUESTS
-      ? `Clicks are counted up to about ${formatNumber(FREE_COUNTED_REQUESTS)}.`
-      : "Clicks are not counted any more today, to keep the links working.";
-  return {
-    kind: "problem",
-    text: `About ${formatNumber(requests)} requests today. ${counting} On the free plan all links stop at ${formatNumber(FREE_DAILY_REQUESTS)}, until midnight UTC.`,
-  };
+      ? t.problems.manyRequests(requests, FREE_COUNTED_REQUESTS, FREE_DAILY_REQUESTS)
+      : t.problems.tooManyRequests(requests, FREE_DAILY_REQUESTS);
+  return { kind: "problem", text };
 }
 
-export const ProblemPage: FC<{ title: string; text: string; email?: string }> = ({ title, text, email }) => (
-  <Page title={title} {...(email === undefined ? {} : { email })}>
-    <h1>{title}</h1>
-    <p>{text}</p>
-  </Page>
-);
+export const ProblemPage: FC<{ t: Texts; problem: keyof Texts["problemPages"]; email?: string | undefined }> = ({
+  t,
+  problem,
+  email,
+}) => {
+  const { title, text } = t.problemPages[problem];
+  return (
+    <Page t={t} title={title} {...(email === undefined ? {} : { email })}>
+      <h1>{title}</h1>
+      <p>{text}</p>
+    </Page>
+  );
+};

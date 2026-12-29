@@ -1,11 +1,12 @@
 import { raw } from "hono/html";
 import type { Child, FC } from "hono/jsx";
+import type { Texts } from "./texts/index.ts";
 
 type Section = "links" | "sources" | "settings";
-const SECTIONS: { id: Section; path: string; label: string }[] = [
-  { id: "links", path: "/", label: "Links" },
-  { id: "sources", path: "/sources", label: "Sources" },
-  { id: "settings", path: "/settings", label: "Settings" },
+const SECTIONS: { id: Section; path: string }[] = [
+  { id: "links", path: "/" },
+  { id: "sources", path: "/sources" },
+  { id: "settings", path: "/settings" },
 ];
 
 export interface Message {
@@ -17,7 +18,7 @@ export interface Message {
  * Browsers keep the style and the script for a year, so their address has to change whenever their content does.
  * A test says what to write here.
  */
-export const FILES_VERSION = "b8d7d138e6";
+export const FILES_VERSION = "87eb9f8ef3";
 
 /**
  * Tells the browser which pages to load before they are clicked. The tabs of the list load at once, other pages when the
@@ -41,16 +42,17 @@ const LOAD_EARLY = JSON.stringify({
 });
 
 export const Page: FC<{
+  t: Texts;
   title: string;
   section?: Section;
   email?: string;
   message?: Message | undefined;
   children?: Child;
-}> = (props) => (
+}> = ({ t, ...props }) => (
   <>
     {/* Without this line browsers lay the page out by the rules of the 1990s. */}
     {raw("<!doctype html>")}
-    <html lang="en">
+    <html lang={t.lang}>
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -61,9 +63,17 @@ export const Page: FC<{
         <script src={`/_/admin.js?v=${FILES_VERSION}`} defer></script>
         {props.email && <script type="speculationrules">{raw(LOAD_EARLY)}</script>}
       </head>
-      <body class={props.email ? "app" : "plain-page"}>
+      {/* The script shows these. It has no texts of its own, so it speaks the language of the page. */}
+      <body
+        class={props.email ? "app" : "plain-page"}
+        data-copied={t.frame.copied}
+        data-copy-refused={t.frame.copyRefused}
+        data-login-ended={t.frame.loginEnded}
+        data-log-in={t.frame.logIn}
+        data-login-ended-next={t.frame.loginEndedNext}
+      >
         <a class="skip" href="#main">
-          Skip to content
+          {t.frame.skip}
         </a>
         <header class="side">
           <a class="brand" href="/">
@@ -72,11 +82,11 @@ export const Page: FC<{
           </a>
           {props.email && (
             <>
-              <nav aria-label="Sections">
+              <nav aria-label={t.frame.sections}>
                 {SECTIONS.map((section) => (
                   <a href={section.path} aria-current={section.id === props.section ? "page" : undefined}>
                     <i class={`icon ${section.id}`} />
-                    {section.label}
+                    {t.frame[section.id]}
                   </a>
                 ))}
               </nav>
@@ -86,8 +96,8 @@ export const Page: FC<{
                   type="button"
                   class="theme quiet"
                   data-toggle-theme
-                  aria-label="Switch between light and dark"
-                  title="Switch between light and dark"
+                  aria-label={t.frame.look}
+                  title={t.frame.look}
                   hidden
                 >
                   <i class="icon" />
@@ -95,7 +105,7 @@ export const Page: FC<{
                 {/* Cloudflare Access answers this address itself, on every hostname it protects. */}
                 <a class="log-out" href="/cdn-cgi/access/logout">
                   <i class="icon" />
-                  <span>Log out</span>
+                  <span>{t.frame.logOut}</span>
                 </a>
               </div>
             </>
@@ -122,17 +132,11 @@ export const Name: FC<{ name: string; state?: string }> = ({ name, state }) => (
   </span>
 );
 
-/** Shown only when scripts run; without them the address can still be selected by hand. */
-export const CopyButton: FC<{ text: string; label: string; class?: string }> = (props) => (
-  <button
-    type="button"
-    class={`copy ${props.class ?? "quiet"}`}
-    data-copy={props.text}
-    aria-label={`Copy ${props.label}`}
-    hidden
-  >
+/** Shown only when scripts run; without them the address can still be selected by hand. "label" says what is copied. */
+export const CopyButton: FC<{ t: Texts; text: string; label: string; class?: string }> = (props) => (
+  <button type="button" class={`copy ${props.class ?? "quiet"}`} data-copy={props.text} aria-label={props.label} hidden>
     <i class="icon" />
-    <span>Copy</span>
+    <span>{props.t.frame.copy}</span>
   </button>
 );
 
