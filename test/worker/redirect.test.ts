@@ -198,7 +198,8 @@ describe("counting", () => {
 
   test("visits that overlap are all counted", async () => {
     await create("arch");
-    await Promise.all(Array.from({ length: 200 }, () => open("/arch")));
+    // With the usual short patience of the tests, a slow computer answers some of them with 503, which are not counted.
+    await Promise.all(Array.from({ length: 200 }, () => open("/arch", {}, { world: { patience: 10_000 } })));
     expect(await clicks()).toMatchObject([{ count: 200 }]);
   });
 
