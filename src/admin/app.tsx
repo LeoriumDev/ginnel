@@ -3,7 +3,7 @@ import type { JWTVerifyGetKey } from "jose";
 import * as z from "zod";
 import { identify } from "../auth/access.ts";
 import { addDays, dayIn, isTimeZone } from "../clicks/day.ts";
-import { addSource, countDays, listSources, readStatistics, removeSource } from "../clicks/store.ts";
+import { addSource, countDays, listSources, readDetails, readStatistics, removeSource } from "../clicks/store.ts";
 import { parseSource } from "../clicks/visitor.ts";
 import type { Config } from "../config.ts";
 import { parseDestination } from "../links/destination.ts";
@@ -38,9 +38,9 @@ import {
   toSettings,
   toValues,
 } from "../settings.ts";
-import { requestsToday } from "../usage.ts";
+import { usageToday } from "../usage.ts";
 import type { Message } from "./layout.tsx";
-import { type EditInput, LinkPage, RANGES, fileName } from "./link-page.tsx";
+import { type EditInput, LinkPage, RANGES, detailDays, fileName } from "./link-page.tsx";
 import { ACTIONS, BulkPage, CollectPage, LinksPage, type NewLinkInput } from "./links-page.tsx";
 import { QrPage } from "./qr-page.tsx";
 import { ProblemPage, SettingsPage, SourcesPage, usageMessage } from "./other-pages.tsx";
@@ -124,9 +124,9 @@ async function linksPage(
   const { db, now, config, newId } = c.env;
   const { t, settings } = c.var;
   let search: Search = SearchQuery.parse(c.req.query());
-  const [found, requests, collections] = await Promise.all([
+  const [found, usage, collections] = await Promise.all([
     searchLinks(db, search, config.LINK_HOST),
-    requestsToday(db, now()),
+    usageToday(db, now()),
     listCollections(db),
   ]);
   let { links, total, counts } = found;
@@ -147,7 +147,7 @@ async function linksPage(
       t={t}
       email={c.var.email}
       host={config.LINK_HOST}
-      message={options.message ?? done(c) ?? usageMessage(t, settings, requests)}
+      message={options.message ?? done(c) ?? usageMessage(t, settings, usage)}
       input={options.input ?? { url: "", name: "", note: "", linkId: newId(), changeId: newId() }}
       formOpen={options.input !== undefined}
       timeZone={settings.timeZone}
@@ -272,6 +272,8 @@ async function linkPage(
   const link = history.link ?? known;
   const today = dayIn(settings.timeZone, now());
   const statistics = await readStatistics(db, link.id, { ...chosenDays(view, today), today }, view);
+  const days = detailDays(view, statistics);
+  const details = days && (await readDetails(db, link.id, days));
   const code = makeCode(qrAddress(config, link), design);
   return c.html(
     <LinkPage
@@ -299,6 +301,7 @@ async function linkPage(
       view={view}
       today={today}
       statistics={statistics}
+      details={details}
       code={code}
     />,
     options.status ?? 200,
@@ -691,7 +694,7 @@ async function settingsPage(
       message={message}
       settings={typed?.settings ?? settings}
       was={typed?.was ?? toValues(settings)}
-      requests={await requestsToday(c.env.db, c.env.now())}
+      usage={await usageToday(c.env.db, c.env.now())}
       zones={Intl.supportedValuesOf("timeZone")}
     />,
     typed ? 400 : 200,
@@ -701,7 +704,8 @@ async function settingsPage(
 admin.get("/settings", (c) => settingsPage(c, done(c)));
 
 const SettingsForm = z.object({
-  statistics: z.enum(["off", "basic"]),
+  // "full" is stored as "basic" with details, because a version before 0.3 would read any other word as "off".
+  statistics: z.enum(["off", "basic", "full"]),
   time_zone: text(64),
   random_length: z.coerce.number().int().min(RANDOM_LENGTH.shortest).max(RANDOM_LENGTH.longest).transform(String),
   plan: z.enum(["free", "paid"]),
@@ -715,12 +719,18 @@ admin.post("/settings", async (c) => {
   const body = await c.req.parseBody();
   const form = SettingsForm.safeParse(body);
   if (!form.success) return badForm(c);
-  const { time_zone, statistics } = form.data;
+  const { time_zone } = form.data;
   const before = SETTING_KEYS.map((key) => [key, body[`was_${key}`]]).filter(([, value]) => typeof value === "string");
-  const was = Object.fromEntries(before) as SettingValues;
+  const was = Object.fromEntries(before) as Partial<SettingValues>;
+  const statistics = form.data.statistics === "off" ? "off" : "basic";
+  if (form.data.statistics === "full") form.data.details = "on";
+  form.data.statistics = statistics;
+  // A page that knows the details offers them as a level, so choosing another one is a clear no.
+  if (was.details !== undefined) form.data.details ??= "off";
   // Details count only after a clear yes. Choosing a level without naming them turns them off, and so does "off":
   // otherwise they would come back unasked when statistics are turned on again.
-  const levelChosen = statistics !== was.statistics;
+  const levelChosen =
+    statistics !== was.statistics || (form.data.details !== undefined && form.data.details !== was.details);
   if (levelChosen) form.data.details ??= "off";
   if (statistics === "off" && form.data.details !== undefined) form.data.details = "off";
   if (!isTimeZone(time_zone)) {
@@ -734,7 +744,9 @@ admin.post("/settings", async (c) => {
   }
   // Only what was changed in this form, so an old tab cannot turn statistics back on by accident.
   const sent = SETTING_KEYS.filter((key) => form.data[key] !== undefined);
-  const changed = sent.filter((key) => form.data[key] !== was[key] || (key === "details" && levelChosen));
+  // Both keys are one choice. Saved apart, two tabs could store details for statistics that are off.
+  const level = levelChosen ? ["statistics", "details"] : [];
+  const changed = sent.filter((key) => form.data[key] !== was[key] || level.includes(key));
   await saveSettings(c.env.db, Object.fromEntries(changed.map((key) => [key, form.data[key]])));
   const stored = toValues(await readSettings(c.env.db));
   const merged = sent.some((key) => stored[key] !== form.data[key]);

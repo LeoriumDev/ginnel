@@ -48,6 +48,26 @@ export async function rowsWrittenToday(db: D1Database, now: Date): Promise<numbe
   return row?.count ?? 0;
 }
 
+/** What the free plan's limits are measured against. */
+export interface Usage {
+  requests: number;
+  /** At least one per request, because each counts as if it were a click. */
+  rows: number;
+}
+
+export async function usageToday(db: D1Database, now: Date): Promise<Usage> {
+  const [requests, rows] = await Promise.all([requestsToday(db, now), rowsWrittenToday(db, now)]);
+  return { requests, rows };
+}
+
+/**
+ * How many requests today will have had when so many rows are written, if details stay on or off until then. Rows that
+ * were written before the last change count as they were, so this can be a number that is already in the past.
+ */
+export function requestsAt(rows: number, today: Usage, details: "off" | "on"): number {
+  return today.requests + (rows - today.rows) / (details === "on" ? 2 : 1);
+}
+
 export async function requestsToday(db: D1Database, now: Date): Promise<number> {
   const row = await db
     .prepare("SELECT count FROM requests WHERE day = ?1")

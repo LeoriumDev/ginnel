@@ -324,7 +324,7 @@ export const zhTW: typeof en = {
         <li>資料庫忙碌時，可能會漏算幾次點擊。</li>
         <li>「QR Code 網址」表示有人打開了 QR Code 裡的網址，但也可能是複製來的，不一定是掃描。</li>
         <li>
-          日期以 {timeZone} 時區為準。這個連結建立於 {created}。
+          日期和時段以 {timeZone} 時區為準。這個連結建立於 {created}。
         </li>
         <li>YouTube、Google Analytics 等服務的計算方式不同，所以數字不會一致。</li>
       </>
@@ -345,14 +345,14 @@ export const zhTW: typeof en = {
     none: "還沒有來源。常見的有 youtube、discord、instagram 和 newsletter。",
     remove: "移除",
     removeOne: (source) => `移除 ${source}`,
-    hint: "不在清單上的標籤會合併計算為「不明標籤」，陌生人就無法把文字寫進你的統計。移除來源後，原有的數字會保留。",
+    hint: "不在清單上的標籤會合併計算為「不明標籤」，陌生人就無法捏造來源。移除來源後，原有的數字會保留。",
   },
 
   settings: {
     title: "設定",
     statistics: "統計",
     basic: "基本",
-    basicHint: "每個連結每天的次數：國家或地區、裝置類型、你的來源，以及是否使用 QR Code 網址。不記錄任何單次造訪。",
+    basicHint: "每個連結每天的次數：國家或地區、裝置類型、你的來源，以及是否使用 QR Code 網址。",
     off: "關閉",
     offHint: "不儲存任何造訪連結的資料。已有的數字會保留，只會繼續估算所有請求的總數。",
     timeZone: "時區",
@@ -379,7 +379,7 @@ export const zhTW: typeof en = {
     ),
     requestsFree: (requests, counted, limit) => (
       <>
-        從 UTC 午夜到現在，大約有 <strong>{number(requests)}</strong> 個。免費方案每天大約到 {number(counted)}{" "}
+        從 UTC 午夜到現在，大約有 <strong>{number(requests)}</strong> 個。免費方案今天大約到 {number(counted)}{" "}
         個請求就不再計算點擊，到 {number(limit)} 個時所有連結都會停用，直到下一個 UTC 午夜。
       </>
     ),
@@ -388,6 +388,71 @@ export const zhTW: typeof en = {
       <>
         在專案資料夾執行 <code>npm run backup</code>
         ，會把所有連結、變更紀錄和次數存成一個檔案。如果帳號不見了，放在同一個帳號裡的備份也沒有用，所以請把檔案存到別的地方。
+      </>
+    ),
+  },
+
+  details: {
+    full: "完整",
+    fullHint:
+      "另外計算時段、作業系統、瀏覽器和參照網站（訪客從哪個網站點過來），每一項分開加總。參照網站可以造假，所以陌生人能讓捏造的網站名稱出現在你的統計裡。",
+    privacy: () => (
+      <>
+        「基本」和「完整」只加總每天的次數，不儲存任何單次造訪。但如果連結一天只被打開一次，這些數字說的就是那一次。
+        <a href="https://github.com/LeoriumDev/ginnel/blob/main/docs/privacy.md">會儲存哪些資料</a>
+      </>
+    ),
+    level: "等級",
+    rows: "每次點擊寫入列數",
+    until: "免費方案計算到",
+    requests: (requests) => `每天約 ${number(requests)} 個請求`,
+    costs: (limit, counted) =>
+      `Cloudflare 免費方案每天可以寫入 ${number(limit)} 列，用完後所有連結都會停用，直到 UTC 午夜。所以 Ginnel 大約寫到 ${number(counted)} 列就不再計算點擊。付費方案沒有每日上限。`,
+    requestsOff: (requests, limit) => (
+      <>
+        從 UTC 午夜到現在，大約有 <strong>{number(requests)}</strong> 個。免費方案到 {number(limit)}{" "}
+        個時，所有連結都會停用，直到下一個 UTC 午夜。
+      </>
+    ),
+    requestsStopped: (requests, limit) => (
+      <>
+        從 UTC 午夜到現在，大約有 <strong>{number(requests)}</strong>{" "}
+        個。為了讓連結繼續運作，今天不再計算點擊。免費方案到 {number(limit)} 個時，所有連結都會停用，直到下一個 UTC
+        午夜。
+      </>
+    ),
+    manyRequestsOff: (requests, limit) =>
+      `今天大約有 ${number(requests)} 個請求。免費方案到 ${number(limit)} 個時，所有連結都會停用，直到 UTC 午夜。`,
+
+    hour: "時段",
+    system: "作業系統",
+    browser: "瀏覽器",
+    site: "參照網站",
+    other: "其他",
+    inApp: "App 內建瀏覽器",
+    noSite: "未提供",
+    unknownSite: "無法辨識",
+    basis: (counted, clicks, since) =>
+      `${counted < clicks ? `${number(clicks)} 次點擊中的 ${number(counted)} 次` : `${number(counted)} 次點擊`}，從 ${since} 開始計算`,
+    chart: (highest) => `一天中各時段的點擊次數，最高是 ${highest}。下方表格有所有數字。`,
+    mostSites: (count) => `只顯示次數最多的 ${number(count)} 個網站。`,
+    turnOn: () => (
+      <>
+        目前沒有計算時段、作業系統、瀏覽器和參照網站。到<a href="/settings">設定</a>
+        選擇「完整」，就會從那時開始計算。
+      </>
+    ),
+    waiting: "下次有人點擊後，這裡會顯示時段、作業系統、瀏覽器和參照網站。",
+    turnedOff: "設定裡已經關閉時段、作業系統、瀏覽器和參照網站的統計，這些是之前的數字。",
+    none: (since) => `這段期間沒有計算時段、作業系統、瀏覽器和參照網站。這個連結從 ${since} 開始才有這些數字。`,
+    notWithFilter:
+      "只看部分點擊時，不會顯示時段、作業系統、瀏覽器和參照網站。這幾項分開計算，所以無法知道哪些屬於同一次點擊。",
+    lastDays: (days) => `時段、作業系統、瀏覽器和參照網站只顯示這段期間的最後 ${number(days)} 天。`,
+    limitsList: () => (
+      <>
+        <li>很多 iPad 會自稱是 Mac，Brave 等瀏覽器則會自稱是 Chrome。</li>
+        <li>很多 App 和網站不會說明訪客從哪裡來，這些算在「未提供」。瀏覽器提供的網站也可能是捏造的。</li>
+        <li>「無法辨識」是指不是一般網址的內容。如果某一天的網站已經太多，之後新出現的網站也算在這裡。</li>
       </>
     ),
   },

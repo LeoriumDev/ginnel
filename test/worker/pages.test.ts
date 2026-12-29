@@ -791,7 +791,7 @@ describe("sources and settings", () => {
     await env.DB.prepare("INSERT INTO requests VALUES ('2026-12-23', 9), ('2026-12-24', 4350)").run();
     const page = await Page.open("/settings");
     expect(page.text).toContain("About 4,350 since midnight UTC");
-    expect(page.text).toContain("counted up to about 80,000 requests a day, and all links stop at 100,000");
+    expect(page.text).toContain("counted up to about 80,000 requests today, and all links stop at 100,000");
     expect(page.attribute("meter", "value")).toStrictEqual(["4350"]);
     expect((await page.press("Save settings", { plan: "Workers Paid" })).text).not.toContain("all links stop");
   });

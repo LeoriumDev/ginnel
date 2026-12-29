@@ -235,5 +235,32 @@ export async function tour(language: string): Promise<Map<string, string>> {
   await see("a design", "/qr?done=saved");
   await see("a link with a design", page);
   if ((await open("/beta-120")).status !== 302) throw new Error("The links of the tour do not work.");
+
+  // --- The level "Full", on a link that has clicks from before
+  const levels = { ...settings, time_zone: "UTC" };
+  await post("/settings", { ...levels, statistics: "basic" });
+  await see("details never counted", `${page}?range=all`);
+  await post("/settings", { ...levels, statistics: "full" });
+  await see("details not counted yet", `${page}?range=all`);
+  await see("settings with details", "/settings");
+  const names = {
+    system: ["windows", "ios", "android", "chromeos", "macos", "linux", "other"],
+    browser: ["app", "edge", "opera", "samsung", "firefox", "chrome", "safari", "other"],
+    // More than the page shows.
+    site: ["", "?", ...Array.from({ length: 101 }, (_, index) => `alpha-${index}.example.com`)],
+  };
+  const counts = Object.entries(names).flatMap(([part, all]) => all.map((name) => [`${part}:${name}`, 2]));
+  const text = JSON.stringify({ "hour:09": 4, ...Object.fromEntries(counts) });
+  await sql(`INSERT INTO details VALUES ('${first}', '2026-12-24', '${text}')`);
+  await see("details", page);
+  await see("details of a long range", `${page}?range=all`);
+  await see("days without details", `${page}?from=2026-12-01&to=2026-12-12`);
+  await see("details with a filter", `${page}?country=TW`);
+  await post("/settings", { ...levels, statistics: "basic" });
+  await see("details turned off", page);
+  await see("settings after counting stopped", "/settings");
+  await post("/settings", { ...levels, statistics: "off" });
+  await see("requests without counting", "/");
+  await see("settings without counting", "/settings");
   return pages;
 }

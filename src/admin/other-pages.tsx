@@ -1,7 +1,7 @@
 import type { FC } from "hono/jsx";
 import { RANDOM_LENGTH } from "../links/name.ts";
 import { SETTING_KEYS, type SettingValues, type Settings } from "../settings.ts";
-import { FREE_COUNTED_REQUESTS, FREE_DAILY_REQUESTS } from "../usage.ts";
+import { FREE_COUNTED_REQUESTS, FREE_DAILY_REQUESTS, type Usage, requestsAt } from "../usage.ts";
 import { type Message, Page } from "./layout.tsx";
 import { LANGUAGES, type Texts } from "./texts/index.ts";
 
@@ -44,6 +44,9 @@ export const SourcesPage: FC<{
   </Page>
 );
 
+/** Requests, or written rows, from which the owner is warned. The free plan has the same daily limit for both. */
+const WARN_FROM = FREE_DAILY_REQUESTS / 2;
+
 export const SettingsPage: FC<{
   t: Texts;
   email: string;
@@ -52,9 +55,13 @@ export const SettingsPage: FC<{
   settings: Settings;
   /** What was stored when the owner opened the form. */
   was: SettingValues;
-  requests: number;
+  usage: Usage;
   zones: readonly string[];
 }> = ({ t, ...props }) => {
+  const { statistics, details, plan } = props.settings;
+  const { requests } = props.usage;
+  const level = details === "on" && statistics === "basic" ? "full" : statistics;
+  const countedUntil = requestsAt(FREE_COUNTED_REQUESTS, props.usage, details);
   return (
     <Page t={t} title={t.settings.title} section="settings" email={props.email} message={props.message}>
       <h1>{t.settings.title}</h1>
@@ -65,19 +72,49 @@ export const SettingsPage: FC<{
         <fieldset>
           <legend>{t.settings.statistics}</legend>
           <label class="choice tile">
-            <input type="radio" name="statistics" value="basic" checked={props.settings.statistics === "basic"} />
+            <input type="radio" name="statistics" value="off" checked={level === "off"} />
+            <span>
+              {t.settings.off}
+              <small>{t.settings.offHint}</small>
+            </span>
+          </label>
+          <label class="choice tile">
+            <input type="radio" name="statistics" value="basic" checked={level === "basic"} />
             <span>
               {t.settings.basic}
               <small>{t.settings.basicHint}</small>
             </span>
           </label>
           <label class="choice tile">
-            <input type="radio" name="statistics" value="off" checked={props.settings.statistics === "off"} />
+            <input type="radio" name="statistics" value="full" checked={level === "full"} />
             <span>
-              {t.settings.off}
-              <small>{t.settings.offHint}</small>
+              {t.details.full}
+              <small>{t.details.fullHint}</small>
             </span>
           </label>
+          <p class="hint">{t.details.privacy()}</p>
+          <table class="plain costs">
+            <thead>
+              <tr>
+                <th>{t.details.level}</th>
+                <th class="number">{t.details.rows}</th>
+                <th class="number">{t.details.until}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>{t.settings.basic}</td>
+                <td class="number">1</td>
+                <td class="number">{t.details.requests(FREE_COUNTED_REQUESTS)}</td>
+              </tr>
+              <tr>
+                <td>{t.details.full}</td>
+                <td class="number">2</td>
+                <td class="number">{t.details.requests(FREE_COUNTED_REQUESTS / 2)}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="hint">{t.details.costs(FREE_DAILY_REQUESTS, FREE_COUNTED_REQUESTS)}</p>
         </fieldset>
         <label>
           {t.settings.timeZone} <small>{t.settings.timeZoneHint}</small>
@@ -149,21 +186,25 @@ export const SettingsPage: FC<{
       <section class="raised setting">
         <h2 id="requests">{t.settings.requests}</h2>
         <p>
-          {props.settings.plan === "free"
-            ? t.settings.requestsFree(props.requests, FREE_COUNTED_REQUESTS, FREE_DAILY_REQUESTS)
-            : t.settings.requestsPaid(props.requests)}
+          {plan === "paid"
+            ? t.settings.requestsPaid(requests)
+            : statistics === "off"
+              ? t.details.requestsOff(requests, FREE_DAILY_REQUESTS)
+              : props.usage.rows < FREE_COUNTED_REQUESTS
+                ? t.settings.requestsFree(requests, countedUntil, FREE_DAILY_REQUESTS)
+                : t.details.requestsStopped(requests, FREE_DAILY_REQUESTS)}
         </p>
-        {props.settings.plan === "free" && (
+        {plan === "free" && (
           <meter
             aria-labelledby="requests"
             min={0}
             max={FREE_DAILY_REQUESTS}
-            low={FREE_DAILY_REQUESTS / 2}
-            high={FREE_COUNTED_REQUESTS}
+            low={statistics === "off" ? WARN_FROM : requestsAt(WARN_FROM, props.usage, details)}
+            high={statistics === "off" ? FREE_DAILY_REQUESTS : countedUntil}
             optimum={0}
-            value={props.requests}
+            value={requests}
           >
-            {Math.round((props.requests / FREE_DAILY_REQUESTS) * 100)}%
+            {Math.round((requests / FREE_DAILY_REQUESTS) * 100)}%
           </meter>
         )}
       </section>
@@ -176,12 +217,19 @@ export const SettingsPage: FC<{
   );
 };
 
-/** Warns the owner once the free plan's limits come close. */
-export function usageMessage(t: Texts, settings: Settings, requests: number): Message | undefined {
-  if (settings.plan === "paid" || requests < FREE_DAILY_REQUESTS / 2) return undefined;
-  const text =
-    requests < FREE_COUNTED_REQUESTS
-      ? t.problems.manyRequests(requests, FREE_COUNTED_REQUESTS, FREE_DAILY_REQUESTS)
+/** Warns the owner once the free plan's limits come close. With details, that is after fewer requests. */
+export function usageMessage(t: Texts, settings: Settings, today: Usage): Message | undefined {
+  const { requests, rows } = today;
+  const counting = settings.statistics !== "off";
+  if (settings.plan === "paid" || (counting ? rows : requests) < WARN_FROM) return undefined;
+  const text = !counting
+    ? t.details.manyRequestsOff(requests, FREE_DAILY_REQUESTS)
+    : rows < FREE_COUNTED_REQUESTS
+      ? t.problems.manyRequests(
+          requests,
+          requestsAt(FREE_COUNTED_REQUESTS, today, settings.details),
+          FREE_DAILY_REQUESTS,
+        )
       : t.problems.tooManyRequests(requests, FREE_DAILY_REQUESTS);
   return { kind: "problem", text };
 }

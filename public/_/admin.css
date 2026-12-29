@@ -1044,6 +1044,21 @@ summary:hover {
 .share a:hover {
   text-decoration: underline;
 }
+/* Hours, systems, browsers and sites, and the level that counts them. */
+.shares .hours {
+  grid-column: 1 / -1;
+}
+.shares .hours .hint,
+.shares caption small {
+  display: block;
+  margin: 0.15rem 0 0;
+}
+.costs th {
+  vertical-align: bottom;
+}
+.costs .number {
+  padding-left: 1rem;
+}
 /* The bar lies behind the words, so a long list stays short. */
 .share {
   position: relative;

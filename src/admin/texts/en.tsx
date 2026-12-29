@@ -365,7 +365,7 @@ export const en = {
           “QR address” means the address inside the code was opened. Someone may have copied it instead of scanning.
         </li>
         <li>
-          Days follow the time zone {timeZone}. This link was created on {created}.
+          Days and hours follow the time zone {timeZone}. This link was created on {created}.
         </li>
         <li>YouTube, Google Analytics and others count differently, so their numbers will not match.</li>
       </>
@@ -386,15 +386,14 @@ export const en = {
     none: "No sources yet. Common ones are youtube, discord, instagram and newsletter.",
     remove: "Remove",
     removeOne: (source: string) => `Remove ${source}`,
-    hint: "Tags that are not on this list are counted together as “Unknown tag”. That way strangers cannot write text into your statistics. Removing a source keeps its old numbers.",
+    hint: "Tags that are not on this list are counted together as “Unknown tag”. That way strangers cannot invent a source. Removing a source keeps its old numbers.",
   },
 
   settings: {
     title: "Settings",
     statistics: "Statistics",
     basic: "Basic",
-    basicHint:
-      "Daily counts per link: country, kind of device, your sources, and whether the QR address was used. Nothing about single visits.",
+    basicHint: "Daily counts per link: country, kind of device, your sources, and whether the QR address was used.",
     off: "Off",
     offHint:
       "Nothing about visits to a link is stored. Numbers you already have stay. Only the total of all requests is still estimated.",
@@ -424,7 +423,7 @@ export const en = {
     requestsFree: (requests: number, counted: number, limit: number) => (
       <>
         About <strong>{number(requests)}</strong> since midnight UTC. On the free plan, clicks are counted up to about{" "}
-        {number(counted)} requests a day, and all links stop at {number(limit)}, until the next midnight UTC.
+        {number(counted)} requests today, and all links stop at {number(limit)}, until the next midnight UTC.
       </>
     ),
     backup: "Backup",
@@ -432,6 +431,83 @@ export const en = {
       <>
         In the project folder, <code>npm run backup</code> saves every link, its history and all counts to a file. A
         backup on the same account does not help if the account is lost, so keep the file somewhere else.
+      </>
+    ),
+  },
+
+  /** The level "Full" in the settings, and what a link's page shows with it. */
+  details: {
+    full: "Full",
+    fullHint:
+      "Also the time of day, operating system, browser and referring site, each added up on its own. Anyone can invent a referring site, so strangers can put the name of one into your statistics.",
+    privacy: () => (
+      <>
+        Basic and Full only add up numbers for each day and store nothing about a single visit. But on a link that is
+        opened once a day, those numbers describe that one visit.{" "}
+        <a href="https://github.com/LeoriumDev/ginnel/blob/main/docs/privacy.md">What is stored</a>
+      </>
+    ),
+    level: "Level",
+    rows: "Rows per click",
+    until: "Free plan counts up to",
+    requests: (requests: number) => `about ${number(requests)} requests a day`,
+    costs: (limit: number, counted: number) =>
+      `The free plan of Cloudflare allows ${number(limit)} written rows a day. After that all links stop until midnight UTC, so Ginnel stops counting at about ${number(counted)}. The paid plan has no daily limit.`,
+    requestsOff: (requests: number, limit: number) => (
+      <>
+        About <strong>{number(requests)}</strong> since midnight UTC. On the free plan, all links stop at{" "}
+        {number(limit)}, until the next midnight UTC.
+      </>
+    ),
+    requestsStopped: (requests: number, limit: number) => (
+      <>
+        About <strong>{number(requests)}</strong> since midnight UTC. Clicks are not counted any more today, to keep the
+        links working. On the free plan, all links stop at {number(limit)}, until the next midnight UTC.
+      </>
+    ),
+    manyRequestsOff: (requests: number, limit: number) =>
+      `About ${number(requests)} requests today. On the free plan all links stop at ${number(limit)}, until midnight UTC.`,
+
+    hour: "Time of day",
+    system: "System",
+    browser: "Browser",
+    site: "Referring site",
+    other: "Other",
+    inApp: "Inside an app",
+    noSite: "None named",
+    unknownSite: "Not recognized",
+    /** Which clicks a card is about. Details can be missing for some of them. */
+    basis: (counted: number, clicks: number, since: string) =>
+      `${counted < clicks ? `${number(counted)} of ${number(clicks)} clicks` : `${number(counted)} ${counted === 1 ? "click" : "clicks"}`}, counted since ${since}`,
+    chart: (highest: number) =>
+      `Clicks per hour of the day. The highest is ${highest}. The table below has every number.`,
+    mostSites: (count: number) => `Only the ${number(count)} most common sites are shown.`,
+    turnOn: () => (
+      <>
+        Time of day, systems, browsers and referring sites are not counted. Choose the level Full in the{" "}
+        <a href="/settings">settings</a> to count them from then on.
+      </>
+    ),
+    waiting: "Time of day, systems, browsers and referring sites appear here after the next click.",
+    turnedOff:
+      "Time of day, systems, browsers and referring sites are turned off in the settings. These are older numbers.",
+    none: (since: string) =>
+      `On these days, no time of day, system, browser or referring site was counted. This link has them since ${since}.`,
+    notWithFilter:
+      "Time of day, systems, browsers and referring sites are hidden while only some clicks are shown. Each is counted on its own, so nobody can tell which of them belong together.",
+    lastDays: (days: number) =>
+      `Time of day, systems, browsers and referring sites are only shown for the last ${number(days)} days of this range.`,
+    limitsList: () => (
+      <>
+        <li>Many iPads say that they are a Mac, and some browsers, such as Brave, say that they are Chrome.</li>
+        <li>
+          Many apps and websites do not say where a visitor came from. That counts as “None named”. What a browser does
+          say can be invented.
+        </li>
+        <li>
+          “Not recognized” is everything that is not an ordinary web address, and also new sites on a day that already
+          has very many.
+        </li>
       </>
     ),
   },

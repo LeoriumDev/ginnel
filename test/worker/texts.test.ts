@@ -40,6 +40,7 @@ const DATA = [
   /\b(?:alpha|beta|gamma|delta|discord|youtube|omega)[-\w]*/g,
   /\bUTC\b|Asia\/Taipei|Nowhere/g,
   /Ginnel|English|正體中文/g,
+  /\b(?:Windows|iOS|Android|ChromeOS|macOS|Linux|Edge|Opera|Samsung Internet|Firefox|Chrome|Safari)\b/g,
   // The first letter of "example.com", in front of each link of the list.
   /^E$/g,
 ];

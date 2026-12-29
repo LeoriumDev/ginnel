@@ -1,11 +1,11 @@
 import type { Child, FC } from "hono/jsx";
-import { countDaysBetween, dayIn } from "../clicks/day.ts";
-import type { Filter, Share, Statistics } from "../clicks/store.ts";
-import { UNKNOWN_SOURCE } from "../clicks/visitor.ts";
+import { addDays, countDaysBetween, dayIn } from "../clicks/day.ts";
+import type { Details, Filter, Share, Statistics } from "../clicks/store.ts";
+import { type Browser, type System, UNKNOWN_SITE, UNKNOWN_SOURCE } from "../clicks/visitor.ts";
 import type { Change, Link } from "../links/store.ts";
 import type { Code } from "../qr/qr.ts";
 import type { Settings } from "../settings.ts";
-import { type Unit, flag, possibleUnits, scaleTop, toBars } from "./format.ts";
+import { type Bar, type Unit, flag, possibleUnits, scaleTop, toBars } from "./format.ts";
 import { CopyButton, type Message, Page } from "./layout.tsx";
 import { CollectionField } from "./links-page.tsx";
 import type { Texts } from "./texts/index.ts";
@@ -32,6 +32,16 @@ function viewAddress(link: Link, view: View, change: Partial<View>): string {
     if (next[key] !== undefined) query.set(key, next[key]);
   }
   return `/links/${link.id}?${query.toString()}#clicks`;
+}
+
+/** Each day can name dozens of sites. Adding up more days than this could take longer than the free plan allows. */
+const LONGEST_DETAILS = 366;
+
+/** The days whose details the page shows: the newest of a long range, and none while only some clicks are shown. */
+export function detailDays(view: View, { from, to }: Statistics): { from: string; to: string } | undefined {
+  if (view.source !== undefined || view.country !== undefined || view.device !== undefined) return undefined;
+  const earliest = addDays(to, 1 - LONGEST_DETAILS);
+  return { from: from > earliest ? from : earliest, to };
 }
 
 export interface EditInput {
@@ -109,6 +119,8 @@ export const LinkPage: FC<{
   view: View;
   today: string;
   statistics: Statistics;
+  /** Missing while only some clicks are shown. */
+  details: Details | undefined;
   code: Code;
 }> = (props) => {
   const { t, link, input, settings } = props;
@@ -152,6 +164,7 @@ export const LinkPage: FC<{
           <Numbers
             t={t}
             statistics={props.statistics}
+            details={props.details}
             view={props.view}
             today={props.today}
             settings={settings}
@@ -350,6 +363,7 @@ const FILTERS = [
 const Numbers: FC<{
   t: Texts;
   statistics: Statistics;
+  details: Details | undefined;
   view: View;
   today: string;
   settings: Settings;
@@ -432,6 +446,9 @@ const Numbers: FC<{
           )}
         </div>
       )}
+      {statistics.clicks > 0 && (
+        <DetailCards t={t} details={props.details} statistics={statistics} settings={settings} today={props.today} />
+      )}
       {machines > 0 && (
         <p class="hint">
           {t.statistics.notIncluded(
@@ -443,8 +460,106 @@ const Numbers: FC<{
       )}
       <details>
         <summary>{t.statistics.limits}</summary>
-        <ul>{t.statistics.limitsList(settings.timeZone, t.format.moment(link.created_at, settings.timeZone))}</ul>
+        <ul>
+          {t.statistics.limitsList(settings.timeZone, t.format.moment(link.created_at, settings.timeZone))}
+          {props.details !== undefined && props.details.hours.total > 0 && t.details.limitsList()}
+        </ul>
       </details>
+    </>
+  );
+};
+
+/** These names are the same in every language. */
+const SYSTEMS: Record<Exclude<System, "other">, string> = {
+  windows: "Windows",
+  ios: "iOS",
+  android: "Android",
+  chromeos: "ChromeOS",
+  macos: "macOS",
+  linux: "Linux",
+};
+const BROWSERS: Record<Exclude<Browser, "app" | "other">, string> = {
+  edge: "Edge",
+  opera: "Opera",
+  samsung: "Samsung Internet",
+  firefox: "Firefox",
+  chrome: "Chrome",
+  safari: "Safari",
+};
+
+/** Longer lists only happen when someone invents sites. A page with all of them would load slowly. */
+const MOST_SITES = 100;
+
+/**
+ * Hours, systems, browsers and referring sites. The database keeps each on its own, so that they never describe one
+ * visit together. They can also be missing for some days, so each card has a total of its own.
+ */
+const DetailCards: FC<{
+  t: Texts;
+  details: Details | undefined;
+  statistics: Statistics;
+  settings: Settings;
+  today: string;
+}> = ({ t, details, statistics, settings, today }) => {
+  if (!details) return <p class="hint">{t.details.notWithFilter}</p>;
+  const { since, hours, systems, browsers, sites } = details;
+  const counting = settings.statistics !== "off";
+  if (since === undefined)
+    return <p class="hint">{counting && settings.details === "on" ? t.details.waiting : t.details.turnOn()}</p>;
+  const firstDay = t.format.date(since, "UTC", new Date(today));
+  const longer = countDaysBetween(statistics.from, statistics.to) > LONGEST_DETAILS;
+  const basis = (total: number) => t.details.basis(total, statistics.clicks, firstDay);
+  const hourly = hours.shares.map(({ value, clicks }) => ({ label: `${value}:00–${value}:59`, clicks }));
+  return (
+    <>
+      {counting && settings.details === "off" && <p class="hint">{t.details.turnedOff}</p>}
+      {longer && <p class="hint">{t.details.lastDays(LONGEST_DETAILS)}</p>}
+      {hours.total === 0 ? (
+        <p class="hint">{t.details.none(firstDay)}</p>
+      ) : (
+        <div class="shares">
+          <div class="raised hours">
+            <h3>{t.details.hour}</h3>
+            <p class="hint">{basis(hours.total)}</p>
+            <figure>
+              <Plot
+                t={t}
+                bars={hourly}
+                rows={hourly}
+                name={t.details.hour}
+                chart={t.details.chart(Math.max(...hourly.map((bar) => bar.clicks)))}
+                tick={(index) => (index % 6 === 0 ? `${hours.shares[index]?.value ?? ""}:00` : undefined)}
+              />
+            </figure>
+          </div>
+          <Shares
+            t={t}
+            title={t.details.system}
+            basis={basis(systems.total)}
+            rows={systems.shares}
+            total={systems.total}
+            label={(value) => textFor({ ...SYSTEMS, other: t.details.other }, value)}
+          />
+          <Shares
+            t={t}
+            title={t.details.browser}
+            basis={basis(browsers.total)}
+            rows={browsers.shares}
+            total={browsers.total}
+            label={(value) => textFor({ ...BROWSERS, app: t.details.inApp, other: t.details.other }, value)}
+          />
+          {/* Strangers can invent a site, so its name is only text here and never a link. */}
+          <Shares
+            t={t}
+            title={t.details.site}
+            basis={basis(sites.total)}
+            rows={sites.shares.slice(0, MOST_SITES)}
+            total={sites.total}
+            label={(site) => (site === "" ? t.details.noSite : site === UNKNOWN_SITE ? t.details.unknownSite : site)}
+            rest={sites.shares.length > MOST_SITES ? t.details.mostSites(MOST_SITES) : undefined}
+          />
+        </div>
+      )}
     </>
   );
 };
@@ -485,7 +600,45 @@ const Chart: FC<{ t: Texts; statistics: Statistics; link: Link; view: View }> = 
   const full = (label: string): string => (unit === "Week" ? t.statistics.weekOf(label) : label);
   const units = possibleUnits(statistics.days.length);
   const highest = Math.max(...bars.map((bar) => bar.clicks), 1);
-  const top = scaleTop(highest);
+  const named = bars.map((bar) => ({ ...bar, label: full(bar.label) }));
+  const apart = Math.ceil(bars.length / 4);
+  return (
+    <figure>
+      {units.length > 1 && (
+        <nav class="segments" aria-label={t.statistics.unit}>
+          {units.map((one) => (
+            <a href={viewAddress(link, view, { unit: one })} aria-current={one === unit ? "true" : undefined}>
+              {t.statistics.units[one].tab}
+            </a>
+          ))}
+        </nav>
+      )}
+      <Plot
+        t={t}
+        bars={named}
+        rows={named.toReversed()}
+        name={t.statistics.units[unit].name}
+        chart={t.statistics.units[unit].chart(highest)}
+        tick={(index) => ((bars.length - 1 - index) % apart === 0 ? bars[index]?.label : undefined)}
+      />
+    </figure>
+  );
+};
+
+/** Bars on a scale from 0, and the same numbers as a table. */
+const Plot: FC<{
+  t: Texts;
+  bars: Bar[];
+  /** The bars in the order of the table. */
+  rows: Bar[];
+  /** What a bar stands for, such as a day. */
+  name: string;
+  /** Describes the chart to someone who cannot see it. */
+  chart: string;
+  /** The text below a bar. Only some bars have room for one. */
+  tick: (index: number) => string | undefined;
+}> = ({ t, bars, rows, name, chart, tick }) => {
+  const top = scaleTop(Math.max(...bars.map((bar) => bar.clicks), 1));
   const slot = 100 / bars.length;
   const percent = (value: number) => `${value.toFixed(3)}%`;
   // Few bars would become very wide, so they get a fixed width around the middle of their place.
@@ -500,25 +653,15 @@ const Chart: FC<{ t: Texts; statistics: Statistics; link: Link; view: View }> = 
     if (middle > 88) return { x: percent((index + 1) * slot), "text-anchor": "end" };
     return { x: percent(middle), "text-anchor": "middle" };
   };
-  const apart = Math.ceil(bars.length / 4);
   return (
-    <figure>
-      {units.length > 1 && (
-        <nav class="segments" aria-label={t.statistics.unit}>
-          {units.map((one) => (
-            <a href={viewAddress(link, view, { unit: one })} aria-current={one === unit ? "true" : undefined}>
-              {t.statistics.units[one].tab}
-            </a>
-          ))}
-        </nav>
-      )}
+    <>
       <div class="plot">
         <div class="scale" aria-hidden="true">
           <span>{t.format.number(top)}</span>
           <span>{t.format.number(top / 2)}</span>
           <span>0</span>
         </div>
-        <svg class="chart" height={PLOT} role="img" aria-label={t.statistics.units[unit].chart(highest)}>
+        <svg class="chart" height={PLOT} role="img" aria-label={chart}>
           {[0, PLOT / 2, PLOT].map((y) => (
             <line x1="0" x2="100%" y1={y} y2={y} />
           ))}
@@ -529,11 +672,11 @@ const Chart: FC<{ t: Texts; statistics: Statistics; link: Link; view: View }> = 
                 <rect class="place" x={percent(index * slot)} width={percent(slot)} height={PLOT} />
                 <rect class="value" {...place(index)} y={(PLOT - size).toFixed(1)} height={size.toFixed(1)} rx="2" />
                 <text class="tip" y="-10" {...text(index)}>
-                  {t.statistics.bar(full(bar.label), bar.clicks)}
+                  {t.statistics.bar(bar.label, bar.clicks)}
                 </text>
-                {(bars.length - 1 - index) % apart === 0 && (
+                {tick(index) !== undefined && (
                   <text class="tick" y={PLOT + 20} {...text(index)}>
-                    {bar.label}
+                    {tick(index)}
                   </text>
                 )}
               </g>
@@ -546,21 +689,21 @@ const Chart: FC<{ t: Texts; statistics: Statistics; link: Link; view: View }> = 
         <table class="plain">
           <thead>
             <tr>
-              <th>{t.statistics.units[unit].name}</th>
+              <th>{name}</th>
               <th class="number">{t.statistics.clicks}</th>
             </tr>
           </thead>
           <tbody>
-            {bars.toReversed().map((bar) => (
+            {rows.map((bar) => (
               <tr>
-                <td>{full(bar.label)}</td>
+                <td>{bar.label}</td>
                 <td class="number">{t.format.number(bar.clicks)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </details>
-    </figure>
+    </>
   );
 };
 
@@ -578,7 +721,11 @@ const Shares: FC<{
   mark?: (value: string) => string;
   /** The address that shows only the clicks with this value. */
   only?: (value: string) => string;
-}> = ({ t, title, rows, total, label, mark, only }) => {
+  /** Which clicks the numbers are about, if not all. */
+  basis?: string;
+  /** Said below the list if it is not complete. */
+  rest?: string | undefined;
+}> = ({ t, title, rows, total, label, mark, only, basis, rest }) => {
   const most = Math.max(...rows.map((row) => row.clicks), 1);
   const line = (row: Share) => (
     <tr>
@@ -600,7 +747,10 @@ const Shares: FC<{
   return (
     <div class="raised">
       <table class="plain">
-        <caption>{title}</caption>
+        <caption>
+          {title}
+          {basis !== undefined && <small>{basis}</small>}
+        </caption>
         <thead class="hidden">
           <tr>
             <th>{title}</th>
@@ -621,6 +771,7 @@ const Shares: FC<{
             </thead>
             <tbody>{rows.slice(SHOWN).map(line)}</tbody>
           </table>
+          {rest !== undefined && <p class="hint">{rest}</p>}
         </details>
       )}
     </div>
