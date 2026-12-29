@@ -31,6 +31,8 @@ for (const [file, { html }] of pages) {
   const from = `${HERE}/${file.replace(/index\.html$/, "")}`;
   // Quoted values are skipped as a whole, because the text of a copy button can contain "<" and ">".
   for (const [tag, name] of html.matchAll(/<([a-z][\w-]*)(?:[^"'>]|"[^"]*"|'[^']*')*>/gi)) {
+    // Tells search engines the page's own address, and loads nothing.
+    if (tag.includes('rel="canonical"')) continue;
     for (const [, value] of tag.matchAll(/\s(?:href|src|srcset|action|poster)="([^"]*)"/g)) {
       const url = new URL(value.replaceAll("&amp;", "&"), from);
       if (url.origin === HERE) {
