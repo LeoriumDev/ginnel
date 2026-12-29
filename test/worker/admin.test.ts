@@ -878,6 +878,56 @@ describe("pages", () => {
     expect(await text("7&from=2024-03-01&to=2024-03-31")).toContain("on the best day, 3 Mar 2024<");
   });
 
+  test("details stay on only as long as nobody chooses another level", async () => {
+    const stored = () => env.DB.prepare("SELECT value FROM settings WHERE key = 'details'").first("value");
+    const save = (now: Record<string, string>, was: Record<string, string>) =>
+      adminPost("/settings", {
+        time_zone: "UTC",
+        random_length: "6",
+        plan: "free",
+        ...now,
+        ...Object.fromEntries(Object.entries(was).map(([key, value]) => [`was_${key}`, value])),
+      });
+    const full = { statistics: "basic", details: "on" };
+    const basic = { statistics: "basic", details: "off" };
+    expect(await stored()).toBe("off");
+    await save(full, basic);
+    expect(await stored()).toBe("on");
+    // A tab from before details existed, which changes something else.
+    await save({ statistics: "basic", random_length: "9" }, { statistics: "basic" });
+    expect(await stored()).toBe("on");
+    await save(basic, full);
+    expect(await stored()).toBe("off");
+
+    for (const off of [
+      { statistics: "off" },
+      { statistics: "off", details: "off" },
+      { statistics: "off", details: "on" },
+    ]) {
+      await save(full, { statistics: "off", details: "off" });
+      expect(await stored()).toBe("on");
+      // This tab was opened before the details were turned on.
+      await save(off, basic);
+      expect(await stored(), JSON.stringify(off)).toBe("off");
+    }
+    await env.DB.prepare("UPDATE settings SET value = 'on' WHERE key = 'details'").run();
+    await save({ statistics: "basic" }, { statistics: "off" });
+    expect(await stored()).toBe("off");
+  });
+
+  test("the language and the details take only known values", async () => {
+    const form = { statistics: "basic", time_zone: "UTC", random_length: "6", plan: "free" };
+    const stored = () => env.DB.prepare("SELECT value FROM settings WHERE key = 'language'").first("value");
+    for (const language of ["zh-TW", "en", "auto"]) {
+      expect((await adminPost("/settings", { ...form, language })).status).toBe(303);
+      expect(await stored()).toBe(language);
+      expect(await (await adminGet("/settings")).text()).toContain(`name="was_language" value="${language}"`);
+    }
+    expect((await adminPost("/settings", { ...form, language: "xx" })).status).toBe(400);
+    expect((await adminPost("/settings", { ...form, details: "yes" })).status).toBe(400);
+    expect(await stored()).toBe("auto");
+  });
+
   test("a time zone with a typing mistake loses no other setting", async () => {
     const was = { was_statistics: "basic", was_time_zone: "UTC", was_random_length: "6", was_plan: "free" };
     const typed = { statistics: "off", time_zone: "Asia/Taipe", random_length: "9", plan: "paid" };

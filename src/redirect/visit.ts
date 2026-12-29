@@ -48,7 +48,7 @@ export async function visit(request: Request, context: VisitContext): Promise<Re
   if (found.state === "blocked") return notice(request, "blocked");
   if (found.state === "deleted") return notice(request, "missing");
 
-  const settings = toSettings({ ...found, random_length: undefined });
+  const settings = toSettings({ ...found, random_length: undefined, details: undefined, language: undefined });
   if (request.method === "GET" && settings.statistics !== "off") {
     const linkId = found.link_id;
     context.later(

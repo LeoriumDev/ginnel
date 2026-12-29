@@ -12,10 +12,22 @@ export interface Settings {
   plan: Plan;
   /** Whether search engines may list the short links. */
   searchEngines: "hide" | "show";
+  /** Whether "basic" statistics also count hours, systems, browsers and referring sites. */
+  details: "off" | "on";
+  /** The language of the admin page. "auto" follows the browser. */
+  language: "auto" | "en" | "zh-TW";
 }
 
 /** The settings an owner can change, by their key in the database. */
-export const SETTING_KEYS = ["statistics", "time_zone", "random_length", "plan", "search_engines"] as const;
+export const SETTING_KEYS = [
+  "statistics",
+  "time_zone",
+  "random_length",
+  "plan",
+  "search_engines",
+  "details",
+  "language",
+] as const;
 export type SettingValues = Record<(typeof SETTING_KEYS)[number], string>;
 
 /** Unreadable values fall back to the choice that stores less. Every key must be given, so none is forgotten. */
@@ -27,6 +39,8 @@ export function toSettings(stored: Record<keyof SettingValues, string | null | u
     randomLength: length >= RANDOM_LENGTH.shortest && length <= RANDOM_LENGTH.longest ? length : RANDOM_LENGTH.usual,
     plan: stored.plan === "paid" ? "paid" : "free",
     searchEngines: stored.search_engines === "show" ? "show" : "hide",
+    details: stored.details === "on" ? "on" : "off",
+    language: stored.language === "en" || stored.language === "zh-TW" ? stored.language : "auto",
   };
 }
 
@@ -45,6 +59,8 @@ export function toValues(settings: Settings): SettingValues {
     random_length: String(settings.randomLength),
     plan: settings.plan,
     search_engines: settings.searchEngines,
+    details: settings.details,
+    language: settings.language,
   };
 }
 

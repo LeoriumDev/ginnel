@@ -691,15 +691,22 @@ const SettingsForm = z.object({
   plan: z.enum(["free", "paid"]),
   // Missing in a tab that was opened before this setting existed.
   search_engines: z.enum(["hide", "show"]).optional(),
+  details: z.enum(["off", "on"]).optional(),
+  language: z.enum(["auto", "en", "zh-TW"]).optional(),
 });
 
 admin.post("/settings", async (c) => {
   const body = await c.req.parseBody();
   const form = SettingsForm.safeParse(body);
   if (!form.success) return badForm(c);
-  const { time_zone } = form.data;
+  const { time_zone, statistics } = form.data;
   const before = SETTING_KEYS.map((key) => [key, body[`was_${key}`]]).filter(([, value]) => typeof value === "string");
   const was = Object.fromEntries(before) as SettingValues;
+  // Details count only after a clear yes. Choosing a level without naming them turns them off, and so does "off":
+  // otherwise they would come back unasked when statistics are turned on again.
+  const levelChosen = statistics !== was.statistics;
+  if (levelChosen) form.data.details ??= "off";
+  if (statistics === "off" && form.data.details !== undefined) form.data.details = "off";
   if (!isTimeZone(time_zone)) {
     // What the form did not send stays as it is stored.
     const stored = toValues(await readSettings(c.env.db));
@@ -712,7 +719,7 @@ admin.post("/settings", async (c) => {
   }
   // Only what was changed in this form, so an old tab cannot turn statistics back on by accident.
   const sent = SETTING_KEYS.filter((key) => form.data[key] !== undefined);
-  const changed = sent.filter((key) => form.data[key] !== was[key]);
+  const changed = sent.filter((key) => form.data[key] !== was[key] || (key === "details" && levelChosen));
   await saveSettings(c.env.db, Object.fromEntries(changed.map((key) => [key, form.data[key]])));
   const stored = toValues(await readSettings(c.env.db));
   const merged = sent.some((key) => stored[key] !== form.data[key]);
