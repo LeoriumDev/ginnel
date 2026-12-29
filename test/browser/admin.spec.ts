@@ -331,11 +331,13 @@ test("sources, settings, statistics and pages that do not exist", async ({ page,
     await expect(page.locator(".total")).toHaveText("3 clicks", { timeout: 500 });
   }).toPass({ timeout: 10_000 });
   await expect(page.getByRole("table", { name: "Source" })).toContainText(source);
-  await expect(page.locator(".chart .tip").last()).toBeHidden();
-  await page.locator(".chart .place").last().hover();
-  await expect(page.locator(".chart .tip").last()).toBeVisible();
-  await expect(page.locator(".chart .tip").last()).toHaveText(/: 3$/);
-  await page.getByText("Show as a table").click();
+  // Another test can turn on the level Full at the same moment, which adds a second chart.
+  const chart = page.locator("figure").first();
+  await expect(chart.locator(".tip").last()).toBeHidden();
+  await chart.locator(".place").last().hover();
+  await expect(chart.locator(".tip").last()).toBeVisible();
+  await expect(chart.locator(".tip").last()).toHaveText(/: 3$/);
+  await chart.getByText("Show as a table").click();
   await check(page, javaScriptEnabled);
 
   await page.goto("/settings");
@@ -344,6 +346,41 @@ test("sources, settings, statistics and pages that do not exist", async ({ page,
   await expect(page.getByRole("status")).toContainText("Settings saved.");
   await page.goto("/nothing-here");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found");
+  await check(page, javaScriptEnabled);
+});
+
+test("the level Full shows more about a link's clicks", async ({ page, javaScriptEnabled }) => {
+  const name = unique();
+  await create(page, name, "https://example.com/");
+  const link = page.url();
+  await page.goto("/settings");
+  await page.getByRole("radio", { name: "Full" }).check();
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect(page.getByRole("status")).toContainText("Settings saved.");
+  await expect(page.getByRole("radio", { name: "Full" })).toBeChecked();
+  await expect(async () => {
+    await page.request.get(`http://go.localhost:${new URL(link).port}/${name}`, {
+      maxRedirects: 0,
+      headers: {
+        "user-agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+        referer: "https://a-long-name-of-a-website-that-links-here.example.com/page",
+      },
+    });
+    await page.goto(link);
+    await expect(page.getByRole("table", { name: "Referring site" })).toContainText("a-long-name", { timeout: 2000 });
+  }).toPass({ timeout: 30_000 });
+  await expect(page.getByRole("table", { name: "System" })).toContainText("Windows");
+  await expect(page.getByRole("table", { name: "Browser" })).toContainText("Chrome");
+  await page.locator(".hours .place").first().hover();
+  await expect(page.locator(".hours .tip").first()).toBeVisible();
+  await page.locator(".hours").getByText("Show as a table").click();
+  await check(page, javaScriptEnabled);
+  await page.getByText("What these numbers cannot tell you").click();
+  await expect(page.getByText("Many iPads say that they are a Mac")).toBeVisible();
+  await page.getByRole("link", { name: "Desktop" }).click();
+  await expect(page.getByText("are hidden while only some clicks are shown")).toBeVisible();
+  await expect(page.locator(".hours")).toHaveCount(0);
   await check(page, javaScriptEnabled);
 });
 

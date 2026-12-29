@@ -403,9 +403,8 @@ export const zhTW: typeof en = {
       </>
     ),
     level: "等級",
-    rows: "每次點擊寫入列數",
-    until: "免費方案計算到",
-    requests: (requests) => `每天約 ${number(requests)} 個請求`,
+    rows: "每次點擊寫入的列數",
+    until: "免費方案每天計算的請求",
     costs: (limit, counted) =>
       `Cloudflare 免費方案每天可以寫入 ${number(limit)} 列，用完後所有連結都會停用，直到 UTC 午夜。所以 Ginnel 大約寫到 ${number(counted)} 列就不再計算點擊。付費方案沒有每日上限。`,
     requestsOff: (requests, limit) => (
@@ -433,7 +432,7 @@ export const zhTW: typeof en = {
     noSite: "未提供",
     unknownSite: "無法辨識",
     basis: (counted, clicks, since) =>
-      `${counted < clicks ? `${number(clicks)} 次點擊中的 ${number(counted)} 次` : `${number(counted)} 次點擊`}，從 ${since} 開始計算`,
+      `${counted < clicks ? `${number(clicks)} 次點擊中的 ${number(counted)} 次` : `${number(counted)} 次點擊`}，從 ${since} 起`,
     chart: (highest) => `一天中各時段的點擊次數，最高是 ${highest}。下方表格有所有數字。`,
     mostSites: (count) => `只顯示次數最多的 ${number(count)} 個網站。`,
     turnOn: () => (

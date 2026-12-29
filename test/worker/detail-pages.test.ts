@@ -60,8 +60,8 @@ describe("the level in the settings", () => {
 
   test("says what it costs", async () => {
     expect((await Page.open("/settings")).rows("Level")).toStrictEqual([
-      ["Basic", "1", "about 80,000 requests a day"],
-      ["Full", "2", "about 40,000 requests a day"],
+      ["Basic", "1", "80,000"],
+      ["Full", "2", "40,000"],
     ]);
   });
 });

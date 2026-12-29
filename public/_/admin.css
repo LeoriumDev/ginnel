@@ -1045,7 +1045,8 @@ summary:hover {
   text-decoration: underline;
 }
 /* Hours, systems, browsers and sites, and the level that counts them. */
-.shares .hours {
+.shares .hours,
+.shares .hours ~ :last-child {
   grid-column: 1 / -1;
 }
 .shares .hours .hint,
@@ -1055,6 +1056,10 @@ summary:hover {
 }
 .costs th {
   vertical-align: bottom;
+  white-space: normal;
+}
+.costs td {
+  white-space: nowrap;
 }
 .costs .number {
   padding-left: 1rem;

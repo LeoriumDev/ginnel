@@ -449,8 +449,7 @@ export const en = {
     ),
     level: "Level",
     rows: "Rows per click",
-    until: "Free plan counts up to",
-    requests: (requests: number) => `about ${number(requests)} requests a day`,
+    until: "Requests counted a day, free plan",
     costs: (limit: number, counted: number) =>
       `The free plan of Cloudflare allows ${number(limit)} written rows a day. After that all links stop until midnight UTC, so Ginnel stops counting at about ${number(counted)}. The paid plan has no daily limit.`,
     requestsOff: (requests: number, limit: number) => (

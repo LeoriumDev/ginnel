@@ -105,12 +105,12 @@ export const SettingsPage: FC<{
               <tr>
                 <td>{t.settings.basic}</td>
                 <td class="number">1</td>
-                <td class="number">{t.details.requests(FREE_COUNTED_REQUESTS)}</td>
+                <td class="number">{t.format.number(FREE_COUNTED_REQUESTS)}</td>
               </tr>
               <tr>
                 <td>{t.details.full}</td>
                 <td class="number">2</td>
-                <td class="number">{t.details.requests(FREE_COUNTED_REQUESTS / 2)}</td>
+                <td class="number">{t.format.number(FREE_COUNTED_REQUESTS / 2)}</td>
               </tr>
             </tbody>
           </table>
