@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { parseCsv, toCsv } from "../../src/backup/csv.ts";
 import type { Backup } from "../../src/backup/format.ts";
-import { checkLinks, clicksToCsv, decode, linksToCsv } from "../../src/backup/links-file.ts";
+import { checkLinks, clicksToCsv, detailsToCsv, decode, linksToCsv } from "../../src/backup/links-file.ts";
 
 const HOSTS = ["go.example.com", "admin.example.com"];
 const check = (text: string, chosen = {}, changes: Backup["changes"] = [], collections: Backup["collections"] = []) =>
@@ -248,6 +248,8 @@ test("an export can be imported again, and a blocked link stays blocked", () => 
       { ...click, day: "2026-12-04", kind: "person", count: 4 },
       { ...click, day: "2026-12-04", kind: "bot", count: 50 },
     ],
+    details: [{ link_id: "one", day: "2026-12-03", counts: '{"hour:09":3,"site:youtube.com":2,"site:":1}' }],
+    qr_design: [],
   };
   const wanted = [
     {
@@ -275,5 +277,11 @@ test("an export can be imported again, and a blocked link stays blocked", () => 
     "TW",
     "phone",
     "3",
+  ]);
+  expect(cells(detailsToCsv(backup))).toStrictEqual([
+    ["day", "link", "part", "value", "count"],
+    ["2026-12-03", "new", "hour", "09", "3"],
+    ["2026-12-03", "new", "site", "youtube.com", "2"],
+    ["2026-12-03", "new", "site", "", "1"],
   ]);
 });

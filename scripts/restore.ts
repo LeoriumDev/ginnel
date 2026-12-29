@@ -21,6 +21,7 @@ function sorted(backup: Backup) {
     changes: lines(backup.changes),
     clicks: lines(backup.clicks),
     collections: lines(backup.collections),
+    details: lines(backup.details),
   };
 }
 
@@ -42,6 +43,8 @@ await main(async () => {
     settings: { ...restored.settings, ...backup.settings },
     // Sources that were added before restoring stay.
     sources: [...backup.sources, ...before.sources.filter((name) => !backup.sources.includes(name))],
+    // So does a design, if the file has none.
+    qr_design: backup.qr_design.length > 0 ? backup.qr_design : before.qr_design,
   };
   const same = isDeepStrictEqual(sorted({ ...restored, created_at: "" }), sorted(expected));
   if (wrong !== 0 || !(await isComplete(target)) || !same) {

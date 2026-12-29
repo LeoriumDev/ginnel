@@ -245,3 +245,17 @@ export function clicksToCsv({ changes, clicks }: Backup): string {
     ]),
   ]);
 }
+
+/** The hours, systems, browsers and referring sites, one line for each number. */
+export function detailsToCsv({ changes, details }: Backup): string {
+  const latest = latestOf(changes);
+  return toCsv([
+    ["day", "link", "part", "value", "count"],
+    ...details.flatMap(({ link_id, day, counts }) =>
+      Object.entries(JSON.parse(counts) as Record<string, number>).map(([key, count]) => {
+        const [part = "", value = ""] = key.split(":");
+        return [day, latest.get(link_id)?.name ?? "", part, value, count];
+      }),
+    ),
+  ]);
+}

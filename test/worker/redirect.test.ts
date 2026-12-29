@@ -333,6 +333,8 @@ describe("when something breaks", () => {
       "DROP TRIGGER names_keep_delete",
       "DROP TABLE clicks",
       "DROP TABLE requests",
+      "DROP TABLE details",
+      "DROP TABLE qr_design",
       "UPDATE settings SET value = '0' WHERE key = 'schema'",
       "DELETE FROM settings",
     ])("notices: %s", async (sql) => {

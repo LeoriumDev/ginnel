@@ -8,6 +8,8 @@ import { BACKUP_VERSION, Backup, MISMATCHES, TABLES } from "../src/backup/format
 
 const run = promisify(execFile);
 const ROWS_PER_READ = 5000;
+/** One row can hold about 3,000 letters, and one answer should not get too long. */
+const DETAILS_PER_READ = 500;
 
 /** Options shared by the backup commands. They use the same wrangler.jsonc and login as a deployment. */
 export function readOptions(): { files: string[]; local: boolean; config: string; paid: boolean } {
@@ -82,8 +84,10 @@ export async function readBackup(target: Target): Promise<Backup> {
     // Settings and counts can be a moment older than the links.
     // Clicks are read before changes, so every counted link is already part of the changes.
     clicks: await readTable(target, "clicks"),
+    // An update makes a backup before it adds this table and the next ones.
+    details: schema < 4 ? [] : await readTable(target, "details"),
+    qr_design: schema < 4 ? [] : await readTable(target, "qr_design"),
     // Before the changes as well, for the same reason.
-    // An update makes a backup before it adds this table.
     collections: schema < 3 ? [] : await readTable(target, "collections"),
     changes: await readChanges(target),
     sources: (await readTable(target, "sources")).map((row) => row["name"]),
@@ -121,6 +125,7 @@ export async function countSaved(target: Target, by: string, at: string): Promis
 
 export async function readTable(target: Target, table: keyof typeof TABLES): Promise<Record<string, unknown>[]> {
   const { columns, order } = TABLES[table];
+  const step = table === "details" ? DETAILS_PER_READ : ROWS_PER_READ;
   const rows: Record<string, unknown>[] = [];
   for (;;) {
     // Continues after the last row read. OFFSET would skip or repeat rows when new ones arrive meanwhile.
@@ -129,10 +134,10 @@ export async function readTable(target: Target, table: keyof typeof TABLES): Pro
     const after = last ? `WHERE (${order}) > (${keys.map((key) => literal(last[key])).join(", ")})` : "";
     const next = await query(
       target,
-      `SELECT ${columns.join(", ")} FROM ${table} ${after} ORDER BY ${order} LIMIT ${ROWS_PER_READ}`,
+      `SELECT ${columns.join(", ")} FROM ${table} ${after} ORDER BY ${order} LIMIT ${step}`,
     );
     rows.push(...next);
-    if (next.length < ROWS_PER_READ) return rows;
+    if (next.length < step) return rows;
   }
 }
 

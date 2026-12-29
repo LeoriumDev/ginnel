@@ -41,6 +41,34 @@ const Click = z.strictObject({
 
 const Collection = z.strictObject({ link_id: z.string().regex(ID), name: z.string().min(1).max(50) });
 
+/** The keys that details can have. New systems and browsers fit without a change here. */
+const DETAIL = /^(?:hour:(?:[01]\d|2[0-3])|(?:system|browser|site):(?:[a-z0-9.-]{0,60}|\?))$/;
+const Counts = z.record(z.string().regex(DETAIL), z.int().min(1));
+
+const Detail = z.strictObject({
+  link_id: z.string().regex(ID),
+  day: z.iso.date(),
+  // Later clicks add to this text with SQL, which does nothing at all if it has another form.
+  counts: z.string().refine((text) => {
+    try {
+      return JSON.stringify(Counts.parse(JSON.parse(text))) === text;
+    } catch {
+      return false;
+    }
+  }, "is not a list of counts"),
+});
+
+const Color = z.string().regex(/^#[0-9a-f]{6}$/);
+
+/** These values are written into SVG, so nothing else may be in them. */
+const QrDesign = z.strictObject({
+  id: z.literal(1),
+  dark: Color,
+  light: Color,
+  // Every PNG starts with these letters. See migrations/ for the longest text.
+  image: z.base64().startsWith("iVBORw0KGgo").max(89_336).nullable(),
+});
+
 /** "links" and "names" are missing on purpose: the database rebuilds both from the changes. */
 export const Backup = z.strictObject({
   format: z.literal("ginnel-backup"),
@@ -52,6 +80,9 @@ export const Backup = z.strictObject({
   // Missing in files from 0.1.
   collections: z.array(Collection).default([]),
   clicks: z.array(Click),
+  // Missing in files from 0.1 and 0.2.
+  details: z.array(Detail).default([]),
+  qr_design: z.array(QrDesign).max(1).default([]),
 });
 export type Backup = z.infer<typeof Backup>;
 
@@ -61,6 +92,8 @@ export const TABLES = {
   changes: { columns: Object.keys(Change.shape), order: "link_id, version" },
   collections: { columns: Object.keys(Collection.shape), order: "link_id" },
   clicks: { columns: Object.keys(Click.shape), order: "link_id, day, name, via, kind, source, country, device" },
+  details: { columns: Object.keys(Detail.shape), order: "link_id, day" },
+  qr_design: { columns: Object.keys(QrDesign.shape), order: "id" },
 } as const;
 
 /** Tables a backup leaves out, each for a reason. A test fails if a new table is in neither list. */
@@ -96,6 +129,9 @@ export function toSql(backup: Backup): string {
     ),
     ...insert("collections", backup.collections),
     ...insert("clicks", backup.clicks),
+    ...insert("details", backup.details),
+    // An empty database can already have a design. The one in the file wins.
+    ...insert("qr_design", backup.qr_design).map((sql) => sql.replace("INSERT", "INSERT OR REPLACE")),
   ];
   return lines.join("\n") + "\n";
 }
@@ -105,7 +141,7 @@ export const newLinksToSql = ({ changes, collections }: Pick<Backup, "changes" |
   [...insert("changes", changes), ...insert("collections", collections)].join("\n") + "\n";
 
 function insert(
-  table: "changes" | "clicks" | "collections",
+  table: Exclude<keyof typeof TABLES, "sources">,
   rows: readonly Record<string, string | number | null>[],
 ): string[] {
   const { columns } = TABLES[table];
@@ -125,8 +161,11 @@ function quote(value: string | number | null): string {
 }
 
 /** About how many rows a restore writes. Changes and collections also write to their indexes, and a change to its link. */
-export function rowsWritten(backup: Pick<Backup, "changes" | "clicks" | "sources" | "collections">): number {
-  return backup.changes.length * 8 + backup.clicks.length + backup.sources.length + backup.collections.length * 2;
+export function rowsWritten(backup: Pick<Backup, keyof typeof TABLES>): number {
+  const { changes, collections, clicks, sources, details, qr_design } = backup;
+  return (
+    changes.length * 8 + collections.length * 2 + clicks.length + sources.length + details.length + qr_design.length
+  );
 }
 
 export interface Difference {

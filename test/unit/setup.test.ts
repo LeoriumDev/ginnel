@@ -73,7 +73,7 @@ class World {
       return JSON.stringify([{ results: [this.tables] }]);
     }
     if (command.startsWith("wrangler d1 migrations") && this.migrates)
-      this.tables = { links: 10, ...this.tables, schema: "3" };
+      this.tables = { links: 10, ...this.tables, schema: "4" };
     if (command === "wrangler secret list") return this.secrets;
     if (command === "wrangler deploy" && this.deploys) {
       this.versions.push(`version-${this.versions.length + 1}`);

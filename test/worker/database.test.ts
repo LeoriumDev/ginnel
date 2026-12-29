@@ -112,6 +112,34 @@ describe("the database refuses", () => {
   });
 });
 
+test("the database refuses counts that a click cannot add to, and a QR design that is no design", async () => {
+  const insert = (table: string, ...values: (string | number | null)[]) =>
+    env.DB.prepare(`INSERT OR IGNORE INTO ${table} VALUES (${values.map((_, i) => `?${i + 1}`).join()})`)
+      .bind(...values)
+      .run()
+      .then(
+        ({ meta }) => meta.changes,
+        () => 0,
+      );
+  for (const counts of ["", "[]", '"x"', "1", "{", "{a:1}"])
+    expect(await insert("details", id(1), "2026-12-24", counts), counts).toBe(0);
+  expect(await insert("details", id(9), "2026-12-24", "{}"), "an unknown link").toBe(0);
+  expect(await insert("details", id(1), "2026-12-24", '{"hour:09":1}')).toBe(1);
+
+  for (const [key, ...design] of [
+    [2, "#000000", "#ffffff", null],
+    [1, "#00000", "#ffffff", null],
+    [1, "0000000", "#ffffff", null],
+    [1, "#00000G", "#ffffff", null],
+    [1, "#000000", "#FFFFFF", null],
+    [1, "#000000", "#ffffff", ""],
+    [1, "#000000", "#ffffff", 'a"b'],
+    [1, "#000000", "#ffffff", "A".repeat(89_340)],
+  ] as const)
+    expect(await insert("qr_design", key, ...design), JSON.stringify(design).slice(0, 60)).toBe(0);
+  expect(await insert("qr_design", 1, "#000000", "#ffffff", null)).toBe(1);
+});
+
 test("the program knows every rule of the database", async () => {
   const { results } = await env.DB.prepare(
     "SELECT type || ' ' || name AS part FROM sqlite_master WHERE type = 'trigger' OR (type = 'table' AND name IN ('changes', 'links', 'names'))",
@@ -196,21 +224,28 @@ test("a restore writes about as many rows as was announced, never clearly more",
     ];
   });
   const click = { via: "link", kind: "person", source: "", country: "TW", device: "phone", count: 1 };
+  const links = [...new Set(changes.map((one) => one.link_id))];
   const backup: Backup = {
     format: "ginnel-backup",
     version: 1,
     created_at: "2026-12-24T00:00:00.000Z",
     settings: {},
     sources: ["discord"],
-    collections: [...new Set(changes.map((one) => one.link_id))].map((link_id) => ({ link_id, name: "Summer" })),
+    collections: links.map((link_id) => ({ link_id, name: "Summer" })),
     changes,
     clicks: changes.map(({ link_id, name }) => Object.assign({ link_id, name, day: "2026-12-24" }, click)),
+    details: links.flatMap((link_id) =>
+      Array.from({ length: 9 }, (_, i) => ({ link_id, day: `2026-12-0${i + 1}`, counts: '{"hour:09":1}' })),
+    ),
+    // The longest image there can be, which still has to fit into one statement.
+    qr_design: [{ id: 1, dark: "#000000", light: "#ffffff", image: "iVBORw0KGgo".padEnd(89_336, "A") }],
   };
   let written = 0;
   for (const line of toSql(backup)
     .split("\n")
-    .filter((sql) => sql.startsWith("INSERT INTO c") || sql.includes("sources")))
+    .filter((sql) => /^INSERT (?:OR \w+ )?INTO (?!restore_check)/.test(sql)))
     written += (await env.DB.prepare(line).run()).meta.rows_written;
+  expect(await env.DB.prepare("SELECT * FROM qr_design").first()).toStrictEqual(backup.qr_design[0]);
   const announced = rowsWritten(backup);
   expect(written).toBeGreaterThan(20);
   expect(announced).toBeGreaterThanOrEqual(written * 0.9);
