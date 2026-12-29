@@ -45,23 +45,44 @@ const DATA = [
 ];
 
 /** The words of a page that come neither from the texts nor from the data. */
-function forgotten(html: string): string[] {
-  const visible = html
-    .replaceAll(/<script[\s\S]*?<\/script>|<!doctype html>/g, "")
-    // The names of the time zones are the values that are saved.
-    .replaceAll(/<datalist id="zones">[\s\S]*?<\/datalist>/g, "");
-  const attributes = [...visible.matchAll(/ ([a-z][a-z0-9-]*)="([^"]*)"/gi)].flatMap(([, name = "", value = ""]) =>
-    TECHNICAL.has(name.toLowerCase()) ? [] : [value],
-  );
-  return [...attributes, ...visible.split(/<[^>]*>/)]
-    .map((text) => DATA.reduce((rest, data) => rest.replaceAll(data, ""), text.replaceAll(/⟦[^⟧]*⟧|&#?\w+;/g, " ")))
-    .filter((text) => /\p{L}/u.test(text))
-    .map((text) => text.trim().slice(0, 200));
+async function forgotten(html: string): Promise<string[]> {
+  const words: string[] = [];
+  let hidden = false;
+  let text = "";
+  const page = new HTMLRewriter()
+    .on("*", {
+      element: ({ attributes }) => {
+        for (const [name, value] of attributes) if (!TECHNICAL.has(name ?? "")) words.push(value ?? "");
+      },
+    })
+    // Nobody reads scripts, and the names of the time zones are the values that are saved.
+    .on("script, #zones", {
+      element: (element) => {
+        hidden = true;
+        element.onEndTag(() => {
+          hidden = false;
+        });
+      },
+    })
+    .onDocument({
+      text: (part) => {
+        if (!hidden) text += part.text;
+        if (!part.lastInTextNode) return;
+        words.push(text);
+        text = "";
+      },
+    });
+  await page.transform(new Response(html)).text();
+  return words
+    .map((found) => DATA.reduce((rest, data) => rest.replaceAll(data, ""), found.replaceAll(/⟦[^⟧]*⟧|&#?\w+;/g, " ")))
+    .filter((found) => /\p{L}/u.test(found))
+    .map((found) => found.trim().slice(0, 200));
 }
 
 test("every word on every page comes from the texts, and every text is on a page", { timeout: 120_000 }, async () => {
   const pages = await tour("en");
-  const found = [...pages].flatMap(([page, html]) => forgotten(html).map((words) => `${page}: ${words}`));
+  const found: string[] = [];
+  for (const [page, html] of pages) for (const words of await forgotten(html)) found.push(`${page}: ${words}`);
   expect(found).toStrictEqual([]);
   const all = [...pages.values()].join("");
   expect([...places].filter((place) => !all.includes(`⟦${place}⟧`))).toStrictEqual([]);

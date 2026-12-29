@@ -53,10 +53,12 @@ describe.each(Object.entries(LANGUAGES))("%s", (language, { texts: own }) => {
 
   // A line break inside a long text of a .tsx file becomes a space, which Chinese does not have there.
   test("Chinese characters have no space between them", () => {
-    for (const [place, text] of all)
-      expect(say(place, text, [1, 2, 3]).replaceAll(/<[^>]+>/g, ""), place).not.toMatch(
+    for (const [place, text] of all) {
+      const words = say(place, text, [1, 2, 3]).split(/<[^>]+>/);
+      expect(words.join(""), place).not.toMatch(
         /\p{Script=Han}\s+\p{Script=Han}|\s[，。、；：「」（）]|[，。、；：「」（）]\s/u,
       );
+    }
   });
 
   test("is the language the page claims to be in", () => expect(own.lang).toBe(language));
