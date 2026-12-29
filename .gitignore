@@ -11,3 +11,7 @@ test-results/
 playwright-report/
 .stryker-tmp/
 .DS_Store
+site/dist/
+site/.astro/
+site/public/pictures/
+site/src/content/docs/

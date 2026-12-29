@@ -8,6 +8,13 @@ updates:
     groups:
       everything: { patterns: ["*"] }
       security: { applies-to: security-updates, patterns: ["*"] }
+  - package-ecosystem: npm
+    directory: /site
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups:
+      site: { patterns: ["*"] }
+      site-security: { applies-to: security-updates, patterns: ["*"] }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }

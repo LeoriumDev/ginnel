@@ -1,0 +1,69 @@
+/* The colors of the admin pages, in public/_/admin.css: gray and black, and one blue for links and what is in use. */
+/* Not for paper, where Starlight has its own. */
+@media screen {
+  :root {
+    --sl-color-white: light-dark(#171717, #ededed);
+    --sl-color-gray-1: light-dark(#383838, #cfcfcf);
+    --sl-color-gray-2: light-dark(#525252, #b4b4b4);
+    --sl-color-gray-3: light-dark(#6b6b6b, #949494);
+    --sl-color-gray-4: light-dark(#8a8a8a, #707070);
+    --sl-color-gray-5: light-dark(#d9d9d9, #38383c);
+    --sl-color-gray-6: light-dark(#f4f4f5, #1f1f22);
+    --sl-color-gray-7: light-dark(#f4f4f5, #121213);
+    --sl-color-black: light-dark(#fafafa, #0a0a0a);
+    --sl-color-accent-low: light-dark(#ebf0ff, #1c2445);
+    --sl-color-accent: light-dark(#2b50e0, #8ba2ff);
+    --sl-color-accent-high: light-dark(#2b50e0, #8ba2ff);
+    --sl-color-text: var(--sl-color-white);
+    --sl-color-text-accent: var(--sl-color-accent);
+    --sl-color-text-invert: var(--sl-color-black);
+    --sl-color-bg-nav: var(--sl-color-black);
+    --sl-color-bg-sidebar: var(--sl-color-black);
+    --sl-color-bg-inline-code: var(--sl-color-gray-6);
+    --sl-color-hairline-light: light-dark(#e6e6e6, #29292c);
+    --sl-color-hairline: light-dark(#e6e6e6, #29292c);
+    --sl-color-hairline-shade: light-dark(#e6e6e6, #29292c);
+  }
+}
+:root {
+  --sl-line-height: 1.65;
+  --sl-text-h1: 2rem;
+  --sl-text-h2: 1.4375rem;
+  --sl-text-h3: 1.125rem;
+  --sl-text-h4: 1rem;
+}
+h1,
+h2,
+h3 {
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.site-title {
+  gap: 0.6rem;
+  color: var(--sl-color-white);
+  font-size: 1.125rem;
+  letter-spacing: -0.02em;
+}
+.site-title::before {
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  background: url("/pictures/icon.svg") center / contain no-repeat;
+  content: "";
+}
+/* The page you are on looks like the open section of the admin pages. */
+.sidebar-content a[aria-current="page"],
+.sidebar-content a[aria-current="page"]:is(:hover, :focus) {
+  background: var(--sl-color-hairline);
+  color: var(--sl-color-white);
+}
+.sl-markdown-content img[src$=".png"] {
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: 12px;
+}
+/* Long names of files may break, so more of a table fits on a phone. */
+@media (max-width: 50rem) {
+  .sl-markdown-content td code {
+    overflow-wrap: anywhere;
+  }
+}

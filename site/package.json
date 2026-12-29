@@ -1,0 +1,19 @@
+{
+  "name": "ginnel-docs",
+  "private": true,
+  "description": "Ginnel's documentation as a website. Nobody needs it to run Ginnel.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "node prepare.mjs && ASTRO_TELEMETRY_DISABLED=1 astro dev",
+    "build": "node prepare.mjs && ASTRO_TELEMETRY_DISABLED=1 astro build --force && node check.mjs"
+  },
+  "dependencies": {
+    "@astrojs/markdown-remark": "7.4.0",
+    "@astrojs/starlight": "0.43.3",
+    "astro": "7.5.2"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  }
+}

@@ -3,7 +3,8 @@
   "plugins": ["typescript", "unicorn", "oxc", "import", "promise", "vitest", "jsx-a11y"],
   "categories": { "correctness": "error", "suspicious": "error", "perf": "error" },
   "options": { "typeAware": true, "denyWarnings": true, "reportUnusedDisableDirectives": "error" },
-  "ignorePatterns": ["worker-configuration.d.ts"],
+  // The documentation site has its own packages, which are not there when this runs.
+  "ignorePatterns": ["worker-configuration.d.ts", "site/**"],
   "rules": {
     "typescript/no-explicit-any": "error",
     "typescript/switch-exhaustiveness-check": "error",
