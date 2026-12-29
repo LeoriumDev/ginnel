@@ -203,7 +203,7 @@ describe("the site with the link", () => {
     "?",
     "x".repeat(100_000),
     `https://${"%E4%B8%80".repeat(10_000)}`,
-  ])("%.60s has no usable hostname", (referer) => expect(site(referer)).toBe("?"));
+  ])("address %# has no usable hostname", (referer) => expect(site(referer), referer.slice(0, 60)).toBe("?"));
 
   test("whatever is sent, at most 60 harmless characters are kept", async () => {
     const sent = fc.oneof(

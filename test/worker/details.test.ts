@@ -11,7 +11,9 @@ import { GO, type Options, PHONE, create, open, setState } from "../support/site
 
 const set = (key: string, value: string) =>
   env.DB.prepare("UPDATE settings SET value = ?2 WHERE key = ?1").bind(key, value).run();
-const at = (time: string, options: Options = {}): Options => ({ ...options, world: { now: () => new Date(time) } });
+/** The usual patience of the tests is short, and a visit that a slow computer answers with 503 is not counted. */
+const PATIENT: Options = { world: { patience: 10_000 } };
+const at = (time: string): Options => ({ world: { ...PATIENT.world, now: () => new Date(time) } });
 const NOW = new Date("2026-12-24T12:00:00Z");
 const ALWAYS = { from: "0000-00-00", to: "9999-99-99" };
 
@@ -189,8 +191,7 @@ describe("with details", () => {
 
   test("visits that overlap are all counted", async () => {
     const { id } = await create("arch");
-    // With the usual short patience of the tests, a slow computer answers some of them with 503, which are not counted.
-    await Promise.all(Array.from({ length: 200 }, () => open("/arch", {}, { world: { patience: 10_000 } })));
+    await Promise.all(Array.from({ length: 200 }, () => open("/arch", {}, PATIENT)));
     const { hours, systems, browsers, sites } = await readDetails(env.DB, id, ALWAYS);
     expect([await clicks(), hours.total, systems.total, browsers.total, sites.total]).toStrictEqual(
       Array.from({ length: 5 }, () => 200),
@@ -339,7 +340,7 @@ describe("written rows", () => {
         // Each round opens the link once and then goes on as if 2,500 visitors had done the same.
         for (let i = 0; i < thousands; i += 2.5) {
           const before = await clicks();
-          expect((await open("/arch")).status).toBe(302);
+          expect((await open("/arch", {}, PATIENT)).status).toBe(302);
           if ((await clicks()) > before) {
             expect(stopped).toBeUndefined();
             rows += level === "on" ? 5000 : 2500;
@@ -362,7 +363,7 @@ describe("written rows", () => {
     let calls = 0;
     const answers = await Promise.all(
       Array.from({ length: 200 }, () =>
-        open("/arch", {}, { world: { patience: 10_000, random: () => (calls++ % 10 === 0 ? 0 : 1) } }),
+        open("/arch", {}, { world: { ...PATIENT.world, random: () => (calls++ % 10 === 0 ? 0 : 1) } }),
       ),
     );
     expect(answers.every((answer) => answer.status === 302)).toBe(true);
