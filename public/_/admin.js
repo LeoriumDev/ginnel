@@ -1,5 +1,6 @@
-// The pages work without this file. It adds copy buttons, "select all", sorting without a button, light and dark, and a
-// message when a form could not be sent. It also prepares images for QR codes. The texts it shows come from the page, which knows the language.
+// The pages work without this file. It adds copy buttons, "select all", sorting without a button, light and dark, a
+// message when a form could not be sent, and images in QR codes. The texts it shows come from the page, which knows the
+// language.
 const texts = document.body.dataset;
 for (const button of document.querySelectorAll("[data-copy]")) {
   button.hidden = false;
