@@ -249,6 +249,8 @@ test("collections, and clicks of some days and one country", async ({ page, java
   await page.getByRole("button", { name: "Save collection" }).click();
   await expect(page.getByLabel("Collection")).toHaveValue(collection);
   await expect(page.getByLabel(/^Select t/)).toHaveCount(2);
+  // A long collection takes no room from the name, which would break it into pieces on a phone.
+  expect((await page.getByRole("link", { name: `/${one}` }).boundingBox())?.height).toBeLessThan(30);
   await check(page, javaScriptEnabled);
 
   await page.goto(new URL("?country=TW", statistics).href);

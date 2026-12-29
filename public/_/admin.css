@@ -1267,6 +1267,17 @@ meter:-moz-meter-sub-sub-optimum::-moz-meter-bar {
   .search select {
     max-width: none;
   }
+  /* With a third field, the search gets a line of its own, so the words in the other two are not cut off. */
+  .search label:first-child:has(~ label ~ label) {
+    flex-basis: 100%;
+  }
+  /* The collection goes below a name it has no room beside, before the name is broken into pieces. */
+  .named {
+    flex-wrap: wrap;
+  }
+  .named a {
+    max-width: calc(100% - 2.1rem);
+  }
   .segments {
     flex-wrap: wrap;
     max-width: 100%;
