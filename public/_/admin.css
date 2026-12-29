@@ -1276,7 +1276,7 @@ meter:-moz-meter-sub-sub-optimum::-moz-meter-bar {
     flex-wrap: wrap;
   }
   .named a {
-    max-width: calc(100% - 2.1rem);
+    max-width: calc(100% - 2.85rem);
   }
   .segments {
     flex-wrap: wrap;
@@ -1422,7 +1422,7 @@ meter:-moz-meter-sub-sub-optimum::-moz-meter-bar {
     }
   }
 }
-/* The narrowest phones have no room for the word beside the cat. */
+/* The narrowest phones have no room for everything. */
 @media (max-width: 24.5rem) {
   .app .brand span {
     position: absolute;
@@ -1437,5 +1437,12 @@ meter:-moz-meter-sub-sub-optimum::-moz-meter-bar {
   }
   .segments a {
     padding-inline: 0.4rem;
+  }
+  /* The letter is only decoration, and a name needs its room to stay in one piece. */
+  .link .site {
+    display: none;
+  }
+  .links tbody td.link:is(td, .link) {
+    padding-left: 0;
   }
 }

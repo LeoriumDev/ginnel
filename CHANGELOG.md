@@ -2,6 +2,12 @@
 
 The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). [COMPATIBILITY.md](COMPATIBILITY.md) explains the version numbers.
 
+## Unreleased
+
+### Fixed
+
+- On narrow phones, the button that copies a link stays beside its name, and names have more room
+
 ## 0.2.0 - 2026-12-29
 
 ### Added
