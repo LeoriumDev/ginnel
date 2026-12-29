@@ -1,6 +1,7 @@
 import type { Via } from "../links/name.ts";
+import { rowsWrittenOn } from "../usage.ts";
 import { addDays, countDaysBetween } from "./day.ts";
-import { type Device, type Kind, UNKNOWN_SOURCE } from "./visitor.ts";
+import { type Browser, type Device, type Kind, type System, UNKNOWN_SITE, UNKNOWN_SOURCE } from "./visitor.ts";
 
 /** "off" stores nothing about visits. "basic" stores daily counts. */
 export type Level = "off" | "basic";
@@ -14,20 +15,22 @@ export interface Click {
   source: string;
   country: string;
   device: Device;
-  /** Stops counting once a day has had this many requests. */
-  countedUntil: { day: string; requests: number } | undefined;
+  /** Counted apart from the rest and from each other, so they never describe one visit together. */
+  details: { hour: string; system: System; browser: Browser; site: string } | undefined;
+  /** Stops counting once a day has had about this many written rows. */
+  countedUntil: { day: string; rows: number } | undefined;
 }
 
-/** Adds one to a counter. Costs one written row, however many clicks a link has. */
+/** Adds one to a counter. Costs one written row, or two with details, however many clicks a link has. */
 export async function countClick(db: D1Database, click: Click): Promise<void> {
-  await db
+  const limit = [click.countedUntil?.day ?? null, click.countedUntil?.rows ?? null];
+  const counter = db
     .prepare(
       `INSERT INTO clicks (link_id, day, name, via, kind, source, country, device, count)
        SELECT id, ?2, ?3, ?4, ?5,
               CASE WHEN ?6 = '' OR EXISTS (SELECT 1 FROM sources WHERE name = ?6) THEN ?6 ELSE '${UNKNOWN_SOURCE}' END,
               ?7, ?8, 1
-       FROM links WHERE id = ?1
-         AND (?9 IS NULL OR COALESCE((SELECT count FROM requests WHERE day = ?9), 0) < ?10)
+       FROM links WHERE id = ?1 AND (?9 IS NULL OR ${rowsWrittenOn("?9")} < ?10)
        ON CONFLICT DO UPDATE SET count = count + 1`,
     )
     .bind(
@@ -39,11 +42,34 @@ export async function countClick(db: D1Database, click: Click): Promise<void> {
       click.source,
       click.country,
       click.device,
-      click.countedUntil?.day ?? null,
-      click.countedUntil?.requests ?? null,
-    )
-    .run();
+      ...limit,
+    );
+  if (!click.details) {
+    await counter.run();
+    return;
+  }
+  const { hour, system, browser, site } = click.details;
+  const keys = [`hour:${hour}`, `system:${system}`, `browser:${browser}`, `site:${site}`];
+  // Together, so that either both count this click or none does.
+  await db.batch([counter, db.prepare(ADD_DETAILS).bind(click.linkId, click.day, ...keys, ...limit)]);
 }
+
+/** Strangers can invent sites. Once a day's text is this long, sites that are not in it yet count as unknown. */
+const LONGEST_COUNTS = 3000;
+
+/** Keys contain dots, so they stand between quotes. None contains a quote itself. */
+const path = (key: string): string => `'$."' || ${key} || '"'`;
+const addOne = (at: string): string => `${at}, COALESCE(json_extract(counts, ${at}), 0) + 1`;
+const ADD_DETAILS = `
+  INSERT INTO details (link_id, day, counts)
+  SELECT id, ?2, json_object(?3, 1, ?4, 1, ?5, 1, ?6, 1)
+  FROM links WHERE id = ?1 AND (?7 IS NULL OR ${rowsWrittenOn("?7")} < ?8)
+  ON CONFLICT DO UPDATE SET counts = json_set(counts,
+    ${addOne(path("?3"))}, ${addOne(path("?4"))}, ${addOne(path("?5"))},
+    ${addOne(
+      path(`CASE WHEN ?6 = 'site:' OR length(counts) < ${LONGEST_COUNTS} OR json_extract(counts, ${path("?6")}) > 0
+                 THEN ?6 ELSE 'site:${UNKNOWN_SITE}' END`),
+    )})`;
 
 export interface Share {
   value: string;
@@ -134,6 +160,62 @@ export async function readStatistics(
     vias: shares("via"),
     names: shares("name"),
     others: shares("kind"),
+  };
+}
+
+/** One kind of detail. The total can be lower than the clicks of the same days: details may have been off. */
+interface Part {
+  total: number;
+  shares: Share[];
+}
+
+export interface Details {
+  /** The first day of this link that has details, also if it lies outside the chosen days. */
+  since: string | undefined;
+  /** Every hour from "00" to "23", also those without clicks. */
+  hours: Part;
+  systems: Part;
+  browsers: Part;
+  /** Hostnames, "" for visits that name no site, and "?" for all that are not kept by name. */
+  sites: Part;
+}
+
+/** The details of one link from one day to another, both included. Only people are part of them. */
+export async function readDetails(
+  db: D1Database,
+  linkId: string,
+  range: { from: string; to: string },
+): Promise<Details> {
+  const [sums, first] = await db.batch([
+    db
+      .prepare(
+        `SELECT key AS value, sum(value) AS clicks FROM details, json_each(counts)
+         WHERE link_id = ?1 AND day BETWEEN ?2 AND ?3 GROUP BY key`,
+      )
+      .bind(linkId, range.from, range.to),
+    db.prepare("SELECT min(day) AS day FROM details WHERE link_id = ?1").bind(linkId),
+  ]);
+  const rows = (sums?.results ?? []) as Share[];
+  const part = (name: string, always: string[] = []): Part => {
+    const found = new Map(always.map((value) => [value, 0]));
+    for (const { value, clicks } of rows)
+      if (value.startsWith(`${name}:`)) found.set(value.slice(name.length + 1), clicks);
+    const shares = [...found].map(([value, clicks]) => ({ value, clicks }));
+    return { total: shares.reduce((sum, share) => sum + share.clicks, 0), shares };
+  };
+  const sorted = (name: string): Part => {
+    const found = part(name);
+    return { ...found, shares: mostFirst(found.shares) };
+  };
+  return {
+    since: (first?.results as { day: string | null }[] | undefined)?.[0]?.day ?? undefined,
+    hours: part(
+      "hour",
+      Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, "0")),
+    ),
+    systems: sorted("system"),
+    browsers: sorted("browser"),
+    sites: sorted("site"),
   };
 }
 

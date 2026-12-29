@@ -1,6 +1,6 @@
-import { dayIn } from "../clicks/day.ts";
+import { clockIn } from "../clicks/day.ts";
 import { countClick } from "../clicks/store.ts";
-import { countryOf, deviceOf, kindOf, sourceOf } from "../clicks/visitor.ts";
+import { browserOf, countryOf, deviceOf, kindOf, siteOf, sourceOf, systemOf } from "../clicks/visitor.ts";
 import { readPath } from "../links/name.ts";
 import type { State } from "../links/values.ts";
 import { toSettings } from "../settings.ts";
@@ -27,6 +27,7 @@ interface Found {
   time_zone: string | null;
   plan: string | null;
   search_engines: string | null;
+  details: string | null;
 }
 
 /** Answers a request on the link hostname. */
@@ -48,24 +49,35 @@ export async function visit(request: Request, context: VisitContext): Promise<Re
   if (found.state === "blocked") return notice(request, "blocked");
   if (found.state === "deleted") return notice(request, "missing");
 
-  const settings = toSettings({ ...found, random_length: undefined, details: undefined, language: undefined });
+  const settings = toSettings({ ...found, random_length: undefined, language: undefined });
   if (request.method === "GET" && settings.statistics !== "off") {
     const linkId = found.link_id;
     context.later(
-      quietly(() =>
-        countClick(context.db, {
+      quietly(() => {
+        const { day, hour } = clockIn(settings.timeZone, context.now);
+        const kind = kindOf(request.headers);
+        return countClick(context.db, {
           linkId,
-          day: dayIn(settings.timeZone, context.now),
+          day,
           name: place.name,
           via: place.via,
-          kind: kindOf(request.headers),
+          kind,
           source: sourceOf(url.searchParams),
           country: countryOf(request),
           device: deviceOf(request.headers),
+          details:
+            settings.details === "on" && kind === "person"
+              ? {
+                  hour,
+                  system: systemOf(request.headers),
+                  browser: browserOf(request.headers),
+                  site: siteOf(request.headers, url.hostname),
+                }
+              : undefined,
           countedUntil:
-            settings.plan === "paid" ? undefined : { day: utcDay(context.now), requests: FREE_COUNTED_REQUESTS },
-        }),
-      ),
+            settings.plan === "paid" ? undefined : { day: utcDay(context.now), rows: FREE_COUNTED_REQUESTS },
+        });
+      }),
     );
   }
   const headers = new Headers({ ...HEADERS, location: addQuery(found.url, url.search, found.pass ?? "utm") });
@@ -79,7 +91,8 @@ export const LOOKUP = `
          (SELECT value FROM settings WHERE key = 'statistics') AS statistics,
          (SELECT value FROM settings WHERE key = 'time_zone') AS time_zone,
          (SELECT value FROM settings WHERE key = 'plan') AS plan,
-         (SELECT value FROM settings WHERE key = 'search_engines') AS search_engines
+         (SELECT value FROM settings WHERE key = 'search_engines') AS search_engines,
+         (SELECT value FROM settings WHERE key = 'details') AS details
   FROM names AS n JOIN links AS l ON l.id = n.link_id WHERE n.name = ?1`;
 
 function find(db: D1Database, name: string): Promise<Found | null> {
