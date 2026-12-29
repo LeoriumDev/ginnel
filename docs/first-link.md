@@ -47,6 +47,8 @@ Under **Share**, download the QR code as **SVG for print**, or as **PNG** for sc
 
 The code contains a slightly different address, `go.example.com/q/arch`, so its visits are counted separately.
 
+**Change how all codes look** opens a page where you choose two colors and an image for the middle, such as your logo. They apply to the codes of all links, and codes you already printed keep working. Nothing is saved if phones could not read the result. Every link still offers its plain black code.
+
 ## Change it later
 
 | You want to | Do this | What visitors notice |

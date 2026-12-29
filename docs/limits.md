@@ -26,6 +26,7 @@ The [Workers Paid plan](https://developers.cloudflare.com/workers/platform/prici
 | Links stop when Cloudflare's database is unavailable. Visitors then see "Try again in a moment" | A second copy could show old addresses, or bring back a blocked link |
 | On the free plan, an admin page can rarely show Cloudflare's error 1102 | The plan allows 10 ms of computing per request. A redirect needs about 2 ms, but an admin page sometimes needs more, mostly the first time it is opened. Reload the page. Links are not affected |
 | A backup has to fit into memory: about two million click counters | A very large installation needs [Cloudflare's own export](https://developers.cloudflare.com/d1/best-practices/import-export-data/) |
+| About a third of ordinary app icons cannot be used inside QR codes | Most of them have a ring, which scanners confuse with the corners of a code. Use an icon without one, or only colors |
 | Only clicks are counted, not visitors | Counting people needs data about each visit, which this version does not store |
 | Bots that pretend to be a person count as people | No shortener can tell them apart for certain |
 | No API, no teams, and only in English | Planned: Traditional Chinese for 0.3, the API for 0.5 and more languages for 0.7, before 1.0.0. Teams come later. See the [roadmap](../ROADMAP.md) |

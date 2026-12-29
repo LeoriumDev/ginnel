@@ -21,6 +21,7 @@ owner ────▶ admin.example.com ─▶ Access ─▶ Worker (checks the 
 | Strangers cannot open the admin page | Access, and a second check in the code. Anything unclear is refused | `access.test.ts` |
 | Nothing about a single visit is stored | There is no table for it. Everything a visitor sends becomes one of a few fixed words | `redirect.test.ts` |
 | A backup can really be restored | The restore reads everything back, compares it, and checks that every link and name matches its history | `test/unit/backup.test.ts` |
+| A saved QR design can be scanned | Test codes of all sizes are read before saving. If one fails, nothing is saved | `test/unit/design.test.ts`, `qr-page.test.ts` |
 | Old links and old backups work with new versions | Files in `test/compatibility/` that are never edited | `compatibility.test.ts` |
 
 ## Links
@@ -36,6 +37,14 @@ owner ────▶ admin.example.com ─▶ Access ─▶ Worker (checks the 
 **Values after "?"**: only `utm_…` reach the destination, unless the owner allows all for a link. A visitor can never replace a value the owner set. Otherwise `/video?v=other` would show a stranger's video under the owner's name. This is checked for the ways common servers read such values, including PHP's. With "all" allowed, no check can cover every server. The saved address is never rewritten, because one changed character breaks signed addresses. It is saved the way a browser would send it: `/a/../b` becomes `/b`, and `'` in a value becomes `%27`.
 
 **Collections** are kept apart from `changes`, because they do not change where a link leads. A redirect never reads them, and an older version of Ginnel works without knowing them.
+
+## QR codes
+
+All codes share one design: two colors and an image, in one row of `qr_design`. It only changes how a code looks, never the address inside, so printed codes keep working.
+
+- **Scanning comes first.** The contrast is at least 7:1, dark on light. The image covers at most a quarter of the width, and the code can repair what is hidden. Images with rings are refused, because scanners look for such rings in the corners of a code.
+- **The image** is made small by the browser and checked again by the Worker, which keeps only its size and pixels. It never sees an SVG.
+- **A PNG with the image** is drawn by the browser, because that takes more computing time than the free plan allows. Without JavaScript, a PNG has only the colors. The SVG is always complete.
 
 ## Statistics
 
@@ -58,7 +67,7 @@ Cloudflare Access shows the login page. The program checks the signed proof agai
 | Cloudflare Analytics Engine | It estimates from samples when busy, and keeps data for three months only. Counting in the database is exact and simpler |
 | Counting visitors | Needs a mark per person. Planned as an option |
 | Deleting for good | A freed name could later lead a printed code to a stranger's page |
-| Logos inside QR codes | They make codes harder to scan |
+| A QR design for each link | More to check and to keep the same. One for all links can be extended later |
 | Permanent redirects (301) | Browsers keep them, so an edit would not reach everyone |
 
 ## Checks
