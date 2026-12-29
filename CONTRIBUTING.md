@@ -30,11 +30,11 @@ The browser tests use the Chrome on your computer.
 
 ## Changing the database
 
-1. Add `migrations/0002_….sql` with the next number. Installations already have links, so a new column needs a default value.
-2. End it with `UPDATE settings SET value = '2' WHERE key = 'schema';` and raise `SCHEMA` in `src/health.ts`.
+1. Add `migrations/<next number>_….sql`. Installations already have links, so a new column needs a default value.
+2. End it with `UPDATE settings SET value = '<next number>' WHERE key = 'schema';` and raise `SCHEMA` in `src/health.ts`.
 3. For a new value of a link, start in `src/links/values.ts`: the type check then names most other places. The triggers copy and compare values too, so replace those as well.
 4. Rebuilding a table drops its triggers. Create them again; new ones also belong in `src/complete.ts`.
-5. `npm test` updates a database of every earlier release and lets that release write to it. Before a release, add its `backup-….json` and `database-….sql` to `test/compatibility/`.
+5. `npm test` updates a database of every earlier release and makes one edit in it exactly as that release writes it. Before a release, add its `backup-….json` and `database-….sql` to `test/compatibility/`.
 
 After changing `wrangler.example.jsonc`, run `npx wrangler types --config=wrangler.example.jsonc`.
 

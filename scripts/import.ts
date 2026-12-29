@@ -48,7 +48,7 @@ await main(async () => {
     collections: (await readTable(target, "collections")) as Backup["collections"],
     changes: (await readChanges(target)) as Backup["changes"],
   };
-  const { used, unused, good, known, problems } = checkLinks(
+  const { used, unused, good, known, problems, hosts } = checkLinks(
     decode(await readFile(file)),
     columns,
     [vars?.["LINK_HOST"], vars?.["ADMIN_HOST"]].map((host) => host?.trim().toLowerCase() ?? ""),
@@ -58,6 +58,7 @@ await main(async () => {
   console.log("Columns:");
   for (const [column, header] of Object.entries(used)) console.log(visible(`  ${column}: "${header}"`));
   if (unused.length > 0) console.log(visible(`  not used: ${unused.join(", ")}`));
+  if (hosts.length > 0) console.log(visible(`Left out in front of names, as an address: ${hosts.join(", ")}`));
   for (const { line, text: reason } of problems) console.log(visible(`Line ${line}: ${reason}`));
   if (known.length > 0) console.log(`${known.length} links are here already.`);
   for (const link of good.slice(0, 5)) {

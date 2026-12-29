@@ -23,12 +23,12 @@ Your own domain, your own Cloudflare account, no server to run.
 Ginnel turns long addresses into short ones on a domain you own, such as `go.example.com/arch`. It shows how often each link is used, without following the people who use it. A *ginnel* is a narrow passage between houses: a short way to somewhere else.
 
 > [!NOTE]
-> Ginnel is young. Links, history and backups are tested thoroughly, but few people have used it yet. Read the [limits](docs/limits.md) before you print anything.
+> Ginnel is young. Links, history and backups are tested thoroughly, but few people have used it yet. On Cloudflare's free plan, all links pause until midnight UTC if a daily limit is used up. Read the [limits](docs/limits.md) before you print anything.
 
 ## Why Ginnel
 
 - **A printed link never breaks.** Rename a link and its old names keep working. A name is never given to another link, not even after you delete the first one.
-- **Nothing is lost.** Every change is kept, with who made it and when. The database itself refuses a change without a history entry.
+- **Nothing is lost.** Every change to a link's name, destination, note or state is kept, with who made it and when. The database itself refuses such a change without a history entry.
 - **Private by design.** No IP addresses, no cookies and no record of single visits. Only daily totals are stored.
 - **Free to run.** One small Worker and one D1 database, on Cloudflare's free plan.
 

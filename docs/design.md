@@ -63,6 +63,6 @@ Cloudflare Access shows the login page. The program checks the signed proof agai
 
 ## Checks
 
-`npm run check` runs formatting, the linter with type information, three type checks, a search for unused code, and all tests. Tests run in Cloudflare's own runtime with a real database, not with stand-ins. Some build random inputs or random orders of actions. `npm run test:browser` clicks through the real pages on a wide screen, a 320 pixel phone, in light mode and without JavaScript, and checks accessibility. `npm run test:mutation` damages the logic for names, addresses, visitors and days on purpose and fails if too few tests notice. It does not cover the pages: their tests read each page's HTML and can only use the fields and buttons that are really on it.
+`npm run check` runs formatting, the linter with type information, four type checks, a search for unused code, and all tests. Tests run in Cloudflare's own runtime with a real database, not with stand-ins. Some build random inputs or random orders of actions. `npm run test:browser` clicks through the real pages on a wide screen, a 320 pixel phone, in light mode and without JavaScript, and checks accessibility. `npm run test:mutation` damages the logic for names, addresses, visitors and days on purpose and fails if too few tests notice. It does not cover the pages: their tests read each page's HTML and can only use the fields and buttons that are really on it.
 
 `src/redirect`, `src/clicks` and `src/links` may not import anything from the admin pages. The linter enforces it.

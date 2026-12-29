@@ -85,6 +85,14 @@ describe("checking a file of links", () => {
     });
   });
 
+  test("names each address it leaves out, because a folder can look like one", () => {
+    const { good, hosts } = check(
+      "name,url\nbit.ly/a,a.com\nbit.ly/b,a.com\nnode.js/intro,a.com\nउदाहरण.भारत/c,a.com\nd,a.com",
+    );
+    expect(good.map((link) => link.name)).toEqual(["a", "b", "intro", "c", "d"]);
+    expect(hosts).toEqual(["bit.ly/", "node.js/", "उदाहरण.भारत/"]);
+  });
+
   test("a person can name the columns, and learns which ones are not used", () => {
     const text = "Where,url,What\nhttps://example.com/,wrong,abc";
     expect(() => check(text)).toThrow('has: Where, url, What.\nName the right one, for example: --name "Where"');

@@ -34,8 +34,8 @@ What each version contains, what it must pass, and what we promise not to break.
 
 **Released when**
 
-- [ ] Every check and every promise for these features passes
-- [ ] Fresh reviewers tried to break it, and confirmed problems are fixed
+- [x] Every check and every promise for these features passes
+- [x] Fresh reviewers tried to break it, and confirmed problems are fixed
 - [x] The Git history starts clean, and a scan finds no personal data or keys
 
 ## 0.2: other people can install it
@@ -44,8 +44,8 @@ What each version contains, what it must pass, and what we promise not to break.
 
 **Released when**
 
-- [ ] The rules of 0.1 pass again
-- [ ] Updating from 0.1 keeps every link and number
+- [x] The rules of 0.1 pass again
+- [x] Updating from 0.1 keeps every link and number
 
 ## 0.3: the rest of stage 1
 

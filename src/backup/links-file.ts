@@ -42,6 +42,8 @@ export interface Checked {
   /** Links that exist already with this name and destination, for example from a first try. */
   known: string[];
   problems: { line: number; text: string }[];
+  /** Taken for the hostname in front of a name, and left out. A folder such as "node.js" looks the same. */
+  hosts: string[];
 }
 
 type Change = Backup["changes"][number];
@@ -97,6 +99,7 @@ export function checkLinks(
     good: [],
     known: [],
     problems: [],
+    hosts: [],
   };
   const seen = new Map<string, number>();
   for (const { line, cells } of rows) {
@@ -104,9 +107,10 @@ export function checkLinks(
     const problem = (reason: string) =>
       result.problems.push({ line, text: `${cell("name") || "(no name)"}: ${reason}` });
     // Some tools give the whole short address. A first part such as "v1.0" is no hostname, and stays, so it is refused.
-    const parsed = parseName(
-      cell("name").replace(/^(?:https?:\/\/[^/]*|[^/]*\.(?:\p{L}{2,}|xn--[^/.:]+)(?::\d+)?)\//iu, ""),
-    );
+    const host =
+      /^(?:https?:\/\/[^/]*|[^/]*\.(?:[\p{L}\p{M}]{2,}|xn--[^/.:]+)(?::\d+)?)\//iu.exec(cell("name"))?.[0] ?? "";
+    const parsed = parseName(cell("name").slice(host.length));
+    if (host !== "" && !result.hosts.includes(host)) result.hosts.push(host);
     const destination = parseDestination(cell("url"), ownHosts);
     const [note, state, pass] = [
       cells[position.get("note") ?? -1] ?? "",
