@@ -31,11 +31,30 @@ const CLICK = `INSERT INTO clicks (link_id, day, name, via, kind, source, countr
          AND (?9 IS NULL OR COALESCE((SELECT count FROM requests WHERE day = ?9), 0) < ?10)
        ON CONFLICT DO UPDATE SET count = count + 1`;
 
+/** How 0.3 counts a click. */
+const CLICK_03 = `INSERT INTO clicks (link_id, day, name, via, kind, source, country, device, count)
+       SELECT id, ?2, ?3, ?4, ?5,
+              CASE WHEN ?6 = '' OR EXISTS (SELECT 1 FROM sources WHERE name = ?6) THEN ?6 ELSE '?' END,
+              ?7, ?8, 1
+       FROM links WHERE id = ?1 AND (?9 IS NULL OR (SELECT COALESCE(sum(count), 0) FROM requests WHERE day IN (?9, 'details ' || ?9)) < ?10)
+       ON CONFLICT DO UPDATE SET count = count + 1`;
+
+/** What 0.3 writes together with the click if the level is "Full". */
+const DETAILS_03 = `
+  INSERT INTO details (link_id, day, counts)
+  SELECT id, ?2, json_object(?3, 1, ?4, 1, ?5, 1, ?6, 1)
+  FROM links WHERE id = ?1 AND (?7 IS NULL OR (SELECT COALESCE(sum(count), 0) FROM requests WHERE day IN (?7, 'details ' || ?7)) < ?8)
+  ON CONFLICT DO UPDATE SET counts = json_set(counts,
+    '$."' || ?3 || '"', COALESCE(json_extract(counts, '$."' || ?3 || '"'), 0) + 1, '$."' || ?4 || '"', COALESCE(json_extract(counts, '$."' || ?4 || '"'), 0) + 1, '$."' || ?5 || '"', COALESCE(json_extract(counts, '$."' || ?5 || '"'), 0) + 1,
+    '$."' || CASE WHEN ?6 = 'site:' OR length(counts) < 3000 OR json_extract(counts, '$."' || ?6 || '"') > 0
+                 THEN ?6 ELSE 'site:?' END || '"', COALESCE(json_extract(counts, '$."' || CASE WHEN ?6 = 'site:' OR length(counts) < 3000 OR json_extract(counts, '$."' || ?6 || '"') > 0
+                 THEN ?6 ELSE 'site:?' END || '"'), 0) + 1)`;
+
 /** How many migrations each release had, and an edit and a click of the link "arch" exactly as its program wrote them. */
-const RELEASES: Record<string, { migrations: number; edit: string; click: string }> = {
+const RELEASES: Record<string, { migrations: number; edit: string; click: string; details?: string }> = {
   "0.1": { migrations: 1, edit: EDIT, click: CLICK },
   "0.2": { migrations: 3, edit: EDIT, click: CLICK },
-  "0.3": { migrations: 4, edit: EDIT, click: CLICK },
+  "0.3": { migrations: 4, edit: EDIT, click: CLICK_03, details: DETAILS_03 },
 };
 
 const run = (sql: string) =>
@@ -89,12 +108,21 @@ test.each(Object.entries(RELEASES))("a database of %s can be updated and then ro
     "TW",
     "phone",
   ];
-  for (let i = 0; i < 2; i++)
+  for (let i = 0; i < 2; i++) {
     await env.DB.prepare(old.click)
       .bind(...click, "2026-12-30", 80_000)
       .run();
+    if (old.details === undefined) continue;
+    await env.DB.prepare(old.details)
+      .bind(click[0], "2026-12-30", "hour:14", "system:ios", "browser:app", "site:a.example", "2026-12-30", 80_000)
+      .run();
+  }
   const counted = env.DB.prepare("SELECT count FROM clicks WHERE day = '2026-12-30'");
   expect(await counted.all()).toMatchObject({ results: [{ count: 2 }] });
+  const details = await env.DB.prepare("SELECT counts FROM details WHERE day = '2026-12-30'").all<{ counts: string }>();
+  expect(details.results.map(({ counts }) => JSON.parse(counts) as unknown)).toStrictEqual(
+    old.details === undefined ? [] : [{ "hour:14": 2, "system:ios": 2, "browser:app": 2, "site:a.example": 2 }],
+  );
   const collection = env.DB.prepare(
     "SELECT collections.name FROM collections JOIN links ON id = link_id WHERE links.name = 'arch'",
   );
