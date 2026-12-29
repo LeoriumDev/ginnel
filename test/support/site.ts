@@ -53,13 +53,13 @@ export async function adminGet(path: string, options: Options = {}): Promise<Res
 
 export async function adminPost(
   path: string,
-  fields: Record<string, string> | [string, string][],
+  fields: Record<string, string> | [string, string][] | FormData,
   options: Options & { email?: string } = {},
 ): Promise<Response> {
   return send(
     new Request(ADMIN + path, {
       method: "POST",
-      body: new URLSearchParams(fields),
+      body: fields instanceof FormData ? fields : new URLSearchParams(fields),
       headers: {
         "cf-access-jwt-assertion": await sign({ email: options.email ?? OWNER }),
         origin: ADMIN,

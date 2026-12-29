@@ -24,7 +24,10 @@ import {
   saveChanges,
   searchLinks,
 } from "../links/store.ts";
-import { makeCode, toPng, toSvg } from "../qr/qr.ts";
+import { type DesignProblem, checkDesign } from "../qr/check.ts";
+import { type ImageProblem, LARGEST_FILE, cleanImage } from "../qr/image.ts";
+import { type Code, type Design, isColor, makeCode, toPng, toSvg } from "../qr/qr.ts";
+import { PLAIN, readDesign, saveDesign } from "../qr/store.ts";
 import { LONGEST_NOTE, LONGEST_URL, VALUES, type Values, sameValues } from "../links/values.ts";
 import {
   SETTING_KEYS,
@@ -39,6 +42,7 @@ import { requestsToday } from "../usage.ts";
 import type { Message } from "./layout.tsx";
 import { type EditInput, LinkPage, RANGES, fileName } from "./link-page.tsx";
 import { ACTIONS, BulkPage, CollectPage, LinksPage, type NewLinkInput } from "./links-page.tsx";
+import { QrPage } from "./qr-page.tsx";
 import { ProblemPage, SettingsPage, SourcesPage, usageMessage } from "./other-pages.tsx";
 import { type Texts, textsFor } from "./texts/index.ts";
 
@@ -257,17 +261,18 @@ async function linkPage(
   const { db, config, now, newId } = c.env;
   const { settings } = c.var;
   const view = LinkQuery.parse(c.req.query());
-  const [history, sources, own, collections] = await Promise.all([
+  const [history, sources, own, collections, design] = await Promise.all([
     getHistory(db, known.id),
     listSources(db),
     getCollections(db, [known.id]),
     listCollections(db),
+    readDesign(db),
   ]);
   // The link can have changed since it was first read. The page must not mix two moments.
   const link = history.link ?? known;
   const today = dayIn(settings.timeZone, now());
   const statistics = await readStatistics(db, link.id, { ...chosenDays(view, today), today }, view);
-  const code = makeCode(qrAddress(config, link));
+  const code = makeCode(qrAddress(config, link), design);
   return c.html(
     <LinkPage
       t={c.var.t}
@@ -294,7 +299,7 @@ async function linkPage(
       view={view}
       today={today}
       statistics={statistics}
-      qr={{ svg: toSvg(code), smallestMillimeters: code.smallestMillimeters }}
+      code={code}
     />,
     options.status ?? 200,
   );
@@ -323,20 +328,22 @@ admin.get("/links/:id", async (c) => {
   return link ? linkPage(c, link) : c.notFound();
 });
 
+/** The code with the design of all codes, or black on white if the address says "plain". */
+async function wantedCode(c: Context<Env>, link: Link): Promise<Code> {
+  const design = c.req.query("plain") === undefined ? await readDesign(c.env.db) : null;
+  return makeCode(qrAddress(c.env.config, link), design);
+}
+
 admin.get("/links/:id/qr.svg", async (c) => {
   const link = await shownLink(c);
   if (!link) return c.notFound();
-  return c.body(toSvg(makeCode(qrAddress(c.env.config, link))), 200, download("image/svg+xml", fileName(link, "svg")));
+  return c.body(toSvg(await wantedCode(c, link)), 200, download("image/svg+xml", fileName(link, "svg")));
 });
 
 admin.get("/links/:id/qr.png", async (c) => {
   const link = await shownLink(c);
   if (!link) return c.notFound();
-  return c.body(
-    await toPng(makeCode(qrAddress(c.env.config, link))),
-    200,
-    download("image/png", fileName(link, "png")),
-  );
+  return c.body(await toPng(await wantedCode(c, link)), 200, download("image/png", fileName(link, "png")));
 });
 
 function download(type: string, name: string): Record<string, string> {
@@ -519,6 +526,68 @@ async function save(c: Context<Env>, link: Link, change: NewChange, message: str
   const mine = input ? [problems.yours, input.name, input.url, input.note, pass] : [];
   return linkPage(c, link, { message: problem([problems.stale, ...mine].join("\n")), status: 409 });
 }
+
+// --- The design of the QR codes
+
+/** Shows the saved design, with what was typed on top of it if that was refused. */
+async function designPage(
+  c: Context<Env>,
+  refused?: { reason: DesignProblem | ImageProblem; typed?: Partial<Design> },
+) {
+  const { t } = c.var;
+  const saved = await readDesign(c.env.db);
+  return c.html(
+    <QrPage
+      t={t}
+      email={c.var.email}
+      host={c.env.config.LINK_HOST}
+      message={refused ? problem(t.design.refused(t.design.reasons[refused.reason])) : done(c)}
+      design={{ ...PLAIN, ...saved, ...refused?.typed }}
+      saved={saved !== null}
+    />,
+    refused ? 400 : 200,
+  );
+}
+
+admin.get("/qr", (c) => designPage(c));
+
+/** A new file and the image that is saved, which is a third longer as text, with some room for the rest of the form. */
+const LARGEST_FORM = LARGEST_FILE * 2.5;
+
+const DesignForm = z.object({
+  dark: z.string().toLowerCase(),
+  light: z.string().toLowerCase(),
+  /** The image the page already had, or the one its script made from the chosen file. */
+  image: z.base64(),
+  /** Only without the script. Browsers send an empty file if none was chosen. */
+  file: z.instanceof(File).or(z.literal("")).optional(),
+  no_image: z.literal("on").optional(),
+  plain: z.literal("yes").optional(),
+});
+
+admin.post("/qr", async (c) => {
+  // Reading a photo of many megabytes would take more computing time than the free plan allows.
+  if (Number(c.req.header("content-length")) > LARGEST_FORM) return designPage(c, { reason: "too-large" });
+  const form = DesignForm.safeParse(await c.req.parseBody());
+  if (!form.success) return badForm(c);
+  const { dark, light, image, file, no_image, plain } = form.data;
+  if (!plain) {
+    if (!isColor(dark) || !isColor(light)) return designPage(c, { reason: "color" });
+    const design: Design = { dark, light, image: null };
+    let bytes: Uint8Array | undefined;
+    if (file instanceof File && file.size > 0) bytes = new Uint8Array(await file.arrayBuffer());
+    else if (!no_image && image !== "") bytes = Uint8Array.from(atob(image), (letter) => letter.charCodeAt(0));
+    if (bytes) {
+      const cleaned = await cleanImage(bytes);
+      if (cleaned.problem) return designPage(c, { reason: cleaned.problem, typed: { dark, light } });
+      design.image = cleaned.image;
+    }
+    const reason = await checkDesign(design);
+    if (reason) return designPage(c, { reason, typed: design });
+    await saveDesign(c.env.db, design);
+  } else await saveDesign(c.env.db, PLAIN);
+  return c.redirect("/qr?done=saved", 303);
+});
 
 // --- Several links at once
 

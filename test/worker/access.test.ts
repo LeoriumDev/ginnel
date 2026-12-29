@@ -45,6 +45,7 @@ describe("the admin page", () => {
       `/links/${link.id}`,
       `/links/${link.id}/qr.svg`,
       `/links/${link.id}/qr.png`,
+      "/qr",
       "/sources",
       "/settings",
       "/nothing",
@@ -125,9 +126,19 @@ describe("the admin page", () => {
       await adminPost("/links", { url: "wrong" }),
       await adminPost("/sources", { name: "discord", action: "add" }),
     ];
-    for (const path of ["/", `/links/${link.id}`, `/links/${link.id}/qr.svg`, "/sources", "/settings", "/nothing"])
+    for (const path of [
+      "/",
+      `/links/${link.id}`,
+      `/links/${link.id}/qr.svg`,
+      "/qr",
+      "/sources",
+      "/settings",
+      "/nothing",
+    ])
       answers.push(await adminGet(path));
-    expect(answers.map((response) => response.status)).toStrictEqual([403, 400, 303, 200, 200, 200, 200, 200, 404]);
+    expect(answers.map((response) => response.status)).toStrictEqual([
+      403, 400, 303, 200, 200, 200, 200, 200, 200, 404,
+    ]);
     for (const response of answers) {
       const policy = response.headers.get("content-security-policy") ?? "";
       expect(policy).toContain("default-src 'none'");

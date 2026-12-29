@@ -234,6 +234,53 @@ export const en = {
     longHistory: "Only the last 100 changes are shown. A backup contains all of them.",
   },
 
+  /** The page for the design of the QR codes, and what a link's page says about it. */
+  design: {
+    title: "QR code design",
+    lead: "All links share one design. Codes that are already printed keep working, whatever you choose here.",
+    preview: "Preview",
+    previewOf: "An example code with this design",
+    example: "This example leads to no link.",
+    afterSaving: "JavaScript is off, so the preview changes only after saving.",
+    dark: "Squares",
+    darkHint: "the dark color",
+    light: "Background",
+    lightHint: "much lighter",
+    image: "Image in the middle",
+    imageHint: "simple shapes work best; rings are often refused",
+    onlyPng: "JavaScript is off, so the image has to be a PNG of at most 128 × 128 pixels.",
+    unreadable: "This file cannot be opened as an image. Try a PNG, JPEG, WebP or SVG.",
+    noImage: "No image",
+    save: "Save design",
+    reset: "Back to plain black",
+    saveHint:
+      "Saving first tests codes of all sizes. If Cloudflare shows an error page instead, nothing was saved. Go back and try again.",
+    noHistory: "The history of a link does not show changes of the design.",
+    refused: (reason: string) => `Not saved. ${reason}`,
+    /** Why a design was refused, and what helps. */
+    reasons: {
+      color: "Choose two colors, written like #1a2b3c.",
+      "light-on-dark":
+        "The squares must be darker than the background. Many phones cannot read it the other way around.",
+      contrast: "The two colors are too similar. Choose darker squares or a lighter background.",
+      "image-is-code":
+        "The image is a QR code itself, so a phone could open that one. Choose another image, or only colors.",
+      "image-is-corner":
+        "The image has a ring with something in it. Phones confuse that with the corners of a QR code. Choose an image without the ring, another one, or only colors.",
+      unreadable: "A test code with this image could not be read. Choose a simpler image, or only colors.",
+      "too-large": "The image file is too large. It can have at most 67,000 bytes.",
+      "not-png": "The image file is not a PNG.",
+      size: "The image is too large. It can have at most 128 × 128 pixels.",
+      kind: "This kind of PNG does not work here. Save it again in full color with 8 bits, not interlaced.",
+      damaged: "The image file is damaged. Save it again, or choose another one.",
+    },
+    /** On the page of a link. */
+    change: "Change how all codes look",
+    plainSvg: "Plain SVG",
+    plainPng: "Plain PNG",
+    pngWithoutImage: "This PNG has the colors but not the image. The SVG has both.",
+  },
+
   statistics: {
     title: "Clicks",
     range: "Range",

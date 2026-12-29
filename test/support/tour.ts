@@ -1,7 +1,10 @@
 import { env } from "cloudflare:workers";
+import encodeQR from "qr";
+import { pack, writePng } from "../../src/qr/png.ts";
 import { type NewChange, saveChanges } from "../../src/links/store.ts";
 import { withFault } from "./faults.ts";
 import { OWNER } from "./login.ts";
+import { drawPng, header } from "./png.ts";
 import { ADMIN, type Options, adminGet, adminPost, open, send, sign } from "./site.ts";
 
 type Fields = Record<string, string> | [string, string][];
@@ -198,6 +201,39 @@ export async function tour(language: string): Promise<Map<string, string>> {
   await post("/settings", { ...settings, plan: "paid", statistics: "off", time_zone: "Asia/Taipei" });
   await see("settings of a paid plan", "/settings");
   await see("statistics turned off", page);
+
+  // --- The design of the QR codes
+  await see("no design", "/qr");
+  const design = { dark: "#102040", light: "#ffffff", image: "" };
+  const inside = (x: number, y: number, wide: number, high: number) =>
+    Math.abs(x - 63.5) < wide && Math.abs(y - 63.5) < high;
+  const code = encodeQR("https://www.example.com", "raw", { ecc: "low", border: 1 });
+  /** A black PNG with holes where this is true. */
+  const draw = (hole: (x: number, y: number) => boolean, size = 128) =>
+    drawPng(size, size, (x, y) => (hole(x, y) ? [255, 255, 255] : [0, 0, 0]));
+  const packed = await pack(new Uint8Array(4));
+  const files: Record<string, Uint8Array> = {
+    "image-is-code": await draw((x, y) => !code[Math.floor(y / 4)]?.[Math.floor(x / 4)]),
+    "image-is-corner": await draw((x, y) => inside(x, y, 45, 45) && !inside(x, y, 27, 27)),
+    unreadable: await draw((x, y) => !inside(x, y, 42, 42) || inside(x, y, 28, 11)),
+    "too-large": new Uint8Array(67_001),
+    "not-png": new Uint8Array(9),
+    size: await draw(() => false, 129),
+    kind: writePng([
+      ["IHDR", header(1, 1, [16, 6])],
+      ["IDAT", packed],
+    ]),
+    damaged: (await draw(() => false)).subarray(0, 50),
+  };
+  const send64 = (file: Uint8Array) => btoa(Array.from(file, (byte) => String.fromCharCode(byte)).join(""));
+  for (const [reason, file] of Object.entries(files))
+    await refused(`design ${reason}`, 400, "/qr", { ...design, image: send64(file) });
+  await refused("design color", 400, "/qr", { ...design, dark: "alpha" });
+  await refused("design light-on-dark", 400, "/qr", { ...design, dark: "#ffffff", light: "#000000" });
+  await refused("design contrast", 400, "/qr", { ...design, dark: "#eeeeee" });
+  await post("/qr", { ...design, image: send64(await draw(() => false)) });
+  await see("a design", "/qr?done=saved");
+  await see("a link with a design", page);
   if ((await open("/beta-120")).status !== 302) throw new Error("The links of the tour do not work.");
   return pages;
 }

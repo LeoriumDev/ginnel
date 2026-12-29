@@ -3,6 +3,7 @@ import { countDaysBetween, dayIn } from "../clicks/day.ts";
 import type { Filter, Share, Statistics } from "../clicks/store.ts";
 import { UNKNOWN_SOURCE } from "../clicks/visitor.ts";
 import type { Change, Link } from "../links/store.ts";
+import type { Code } from "../qr/qr.ts";
 import type { Settings } from "../settings.ts";
 import { type Unit, flag, possibleUnits, scaleTop, toBars } from "./format.ts";
 import { CopyButton, type Message, Page } from "./layout.tsx";
@@ -42,6 +43,52 @@ export interface EditInput {
   previousId: string;
 }
 
+/** The code of a link and its downloads. With a design, the plain black one stays available. */
+const QrCode: FC<{ t: Texts; link: Link; address: string; code: Code }> = ({ t, link, address, code }) => {
+  const file = (type: string, plain = "") => `/links/${link.id}/qr.${type}?change=${link.change_id}${plain}`;
+  const hasImage = Boolean(code.design?.image);
+  return (
+    <div class="qr">
+      <img src={file("svg")} alt={t.link.qr(address)} width="200" height="200" />
+      <div>
+        <p class="row">
+          <a class="button secondary" href={file("svg")} download={fileName(link, "svg")}>
+            {t.link.svg}
+          </a>
+          {/* The Worker cannot draw the image into a PNG, so the script draws the picture above, this many squares wide. */}
+          <a
+            class="button secondary"
+            href={file("png")}
+            download={fileName(link, "png")}
+            data-draw={hasImage ? code.modules.length : undefined}
+          >
+            {t.link.png}
+          </a>
+        </p>
+        {hasImage && (
+          <p class="hint" data-without-script>
+            {t.design.pngWithoutImage}
+          </p>
+        )}
+        <p class="hint">{t.link.print((code.smallestMillimeters / 10).toFixed(1))}</p>
+        <p class="hint looks">
+          <a href="/qr">{t.design.change}</a>
+          {code.design && (
+            <>
+              <a href={file("svg", "&plain")} download={fileName(link, "svg")}>
+                {t.design.plainSvg}
+              </a>
+              <a href={file("png", "&plain")} download={fileName(link, "png")}>
+                {t.design.plainPng}
+              </a>
+            </>
+          )}
+        </p>
+      </div>
+    </div>
+  );
+};
+
 export const LinkPage: FC<{
   t: Texts;
   email: string;
@@ -62,7 +109,7 @@ export const LinkPage: FC<{
   view: View;
   today: string;
   statistics: Statistics;
-  qr: { svg: string; smallestMillimeters: number };
+  code: Code;
 }> = (props) => {
   const { t, link, input, settings } = props;
   const address = `https://${props.host}/${link.name}`;
@@ -129,33 +176,7 @@ export const LinkPage: FC<{
         <div class="aside">
           <section class="raised" aria-labelledby="share">
             <h2 id="share">{t.link.share}</h2>
-            <div class="qr">
-              <img
-                src={`data:image/svg+xml,${encodeURIComponent(props.qr.svg)}`}
-                alt={t.link.qr(address)}
-                width="200"
-                height="200"
-              />
-              <div>
-                <p class="row">
-                  <a
-                    class="button secondary"
-                    href={`/links/${link.id}/qr.svg?change=${link.change_id}`}
-                    download={fileName(link, "svg")}
-                  >
-                    {t.link.svg}
-                  </a>
-                  <a
-                    class="button secondary"
-                    href={`/links/${link.id}/qr.png?change=${link.change_id}`}
-                    download={fileName(link, "png")}
-                  >
-                    {t.link.png}
-                  </a>
-                </p>
-                <p class="hint">{t.link.print((props.qr.smallestMillimeters / 10).toFixed(1))}</p>
-              </div>
-            </div>
+            <QrCode t={t} link={link} address={address} code={props.code} />
             <h3>{t.link.places}</h3>
             {props.sources.length === 0 ? (
               <p class="hint">{t.link.noSources()}</p>

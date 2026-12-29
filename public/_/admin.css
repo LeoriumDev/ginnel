@@ -1084,6 +1084,62 @@ summary:hover {
 .aside h3 {
   margin-top: 1.5rem;
 }
+
+/* --- The design of the QR codes */
+.design {
+  display: grid;
+  grid-template-columns: 16rem minmax(0, 34rem);
+  gap: 1.25rem;
+  align-items: start;
+  margin-top: 1.5rem;
+}
+.design > form {
+  margin: 0;
+}
+.design .row,
+.design .hint {
+  margin: 0;
+}
+.design section .hint {
+  margin-top: 0.75rem;
+  text-align: center;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 1.1rem;
+}
+.design input[type="color"] {
+  height: 2.75rem;
+  padding: 0.25rem;
+  cursor: pointer;
+}
+.design input[type="file"] {
+  padding: 0.3rem;
+}
+.design input[type="file"]::file-selector-button {
+  margin-right: 0.75rem;
+  padding: 0.3rem 0.75rem;
+  background: var(--lane);
+  border: 0;
+  border-radius: var(--small);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.design label + .hint {
+  margin-top: 0.5rem;
+}
+.looks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+@media (max-width: 52rem) {
+  .design {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .addresses,
 .sources {
   max-width: 42rem;

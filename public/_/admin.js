@@ -1,5 +1,5 @@
 // The pages work without this file. It adds copy buttons, "select all", sorting without a button, light and dark, and a
-// message when a form could not be sent. The texts it shows come from the page, which knows the language.
+// message when a form could not be sent. It also prepares images for QR codes. The texts it shows come from the page, which knows the language.
 const texts = document.body.dataset;
 for (const button of document.querySelectorAll("[data-copy]")) {
   button.hidden = false;
@@ -56,6 +56,91 @@ if (all) {
       all.indeterminate = count > 0 && count < boxes.length;
     });
   }
+}
+
+/** Draws a chosen file into a square of 128 pixels, as large as it fits, because the Worker takes nothing larger. */
+async function toSquare(file) {
+  const picture = new Image();
+  // The page's rules allow images from "data:" addresses, but not from the shorter "blob:" ones.
+  picture.src = await new Promise((done, failed) => {
+    const reader = new FileReader();
+    reader.addEventListener("load", () => done(reader.result));
+    reader.addEventListener("error", () => failed(new Error("The file cannot be read.")));
+    reader.readAsDataURL(file);
+  });
+  await picture.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const pen = canvas.getContext("2d");
+  pen.imageSmoothingQuality = "high";
+  // Some browsers give an SVG without a size a width of 0.
+  const [wide, high] = [picture.naturalWidth || 1, picture.naturalHeight || 1];
+  const scale = 128 / Math.max(wide, high);
+  pen.drawImage(picture, 64 - (wide * scale) / 2, 64 - (high * scale) / 2, wide * scale, high * scale);
+  if (!pen.getImageData(0, 0, 128, 128).data.some(Boolean)) throw new Error("Nothing was drawn.");
+  return canvas.toDataURL("image/png").split(",")[1];
+}
+
+const design = document.querySelector("form[data-plain]");
+if (design) {
+  const { dark, light, image, file, no_image: none } = design.elements;
+  const preview = document.querySelector(".design img");
+  const save = design.querySelector("button");
+  const saved = image.value;
+  const show = () => {
+    const picture = none.checked ? "" : image.value;
+    const code = (picture ? design.dataset.withImage : design.dataset.plain)
+      .replaceAll(/#[0-9a-f]{6}/g, (color) => (color === "#000000" ? dark.value : light.value))
+      .replace("base64,AAAA", `base64,${picture}`);
+    preview.src = `data:image/svg+xml,${encodeURIComponent(code)}`;
+  };
+  // The small PNG is sent instead of the file, in the field of the image the page already had.
+  file.name = "";
+  file.addEventListener("change", async () => {
+    file.setCustomValidity("");
+    image.value = saved;
+    if (file.files.length > 0) {
+      save.disabled = true;
+      try {
+        image.value = await toSquare(file.files[0]);
+        none.checked = false;
+      } catch {
+        file.setCustomValidity(design.dataset.unreadable);
+        file.reportValidity();
+      }
+      save.disabled = false;
+    }
+    show();
+  });
+  none.addEventListener("change", () => {
+    file.value = "";
+    file.setCustomValidity("");
+    image.value = saved;
+    show();
+  });
+  for (const color of [dark, light]) color.addEventListener("input", show);
+  show();
+}
+
+// The Worker's PNG has no image in the middle. The browser can draw the whole code, and then that is downloaded. If it
+// cannot, the link keeps its address, and the words that say what is missing in that file come back.
+const png = document.querySelector("[data-draw]");
+if (png) {
+  const missing = png.closest(".qr").querySelector("[data-without-script]");
+  png.addEventListener("click", () => {
+    missing.hidden = false;
+    const canvas = document.createElement("canvas");
+    // At least 1000 pixels, and every square equally wide.
+    canvas.width = png.dataset.draw * Math.ceil(1000 / png.dataset.draw);
+    canvas.height = canvas.width;
+    const pen = canvas.getContext("2d");
+    pen.imageSmoothingQuality = "high";
+    pen.drawImage(document.querySelector(".qr img"), 0, 0, canvas.width, canvas.width);
+    if (pen.getImageData(0, 0, 1, 1).data[3] === 0) return;
+    png.href = canvas.toDataURL("image/png");
+    missing.hidden = true;
+  });
 }
 
 // Browsers make some pages before they are clicked. If that was a while ago, another tab may have changed the links since.

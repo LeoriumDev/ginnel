@@ -26,11 +26,11 @@ Object.assign(en, mark(en, ""));
 
 /** Attributes that nobody reads. Any other one has to consist of texts too. */
 const TECHNICAL = new Set(
-  `action autocapitalize autocomplete charset class content crossorigin d download for height high href id inputmode
+  `accept action autocapitalize autocomplete charset class content crossorigin d download enctype for height high href id inputmode
    list low max maxlength media method min name optimum popover popovertarget popovertargetaction r rel role rows rx
    spellcheck src step tabindex target text-anchor transform type value viewbox width x x1 x2 y y1 y2
    aria-current aria-hidden aria-labelledby data-copy
-   data-select-all data-submit data-toggle-theme data-without-script`.split(/\s+/),
+   data-draw data-plain data-with-image data-select-all data-submit data-toggle-theme data-without-script`.split(/\s+/),
 );
 /** What the tour itself wrote into the database or an address, and names that are the same in every language. */
 const DATA = [
