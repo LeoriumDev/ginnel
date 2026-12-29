@@ -190,7 +190,8 @@ describe("the setup", () => {
     // The addresses still have to be connected, although Cloudflare knows the program already.
     const { fetch } = world.tools;
     world.tools.fetch = async (address) => {
-      if (world.versions.length < 2 && address.includes(".example.net")) throw new Error("no such address");
+      if (world.versions.length < 2 && new URL(address).hostname.endsWith(".example.net"))
+        throw new Error("no such address");
       return fetch(address);
     };
     await world.setup();
