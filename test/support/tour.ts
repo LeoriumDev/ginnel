@@ -78,6 +78,9 @@ export async function tour(language: string): Promise<Map<string, string>> {
   await see("new link", `/links/${first}?done=created&change=${uuid(501)}`);
   await see("nothing deleted", "/?state=deleted");
   await see("nothing blocked", "/?state=blocked");
+  await change(first, { state: "deleted" }, "/state");
+  await see("nothing active", "/");
+  await change(first, { state: "active" }, "/state");
   await see("nothing found", "/?text=omega");
   for (const done of ["repeated", "saved", "active", "deleted", "blocked", "bulk"])
     await see(`message ${done}`, `/?done=${done}`);
@@ -135,7 +138,7 @@ export async function tour(language: string): Promise<Map<string, string>> {
   await post(`${page}/collection`, { collection: "gamma", was: "" });
   await refused("collection changed since", 409, `${page}/collection`, { collection: "delta", was: "other" });
   await refused("collection too long", 400, `${page}/collection`, { collection: "a".repeat(51), was: "gamma" });
-  await add("changed since", 409, await change(first, { previous_id: uuid(501), note: "mine" }));
+  await add("changed since", 409, await change(first, { previous_id: uuid(501), note: "alpha-mine" }));
   await add("changed since, all values", 409, await change(first, { previous_id: uuid(501), pass_all: "on" }));
   await add("state changed since", 409, await change(first, { previous_id: uuid(501), state: "deleted" }, "/state"));
   await add("name of another link", 409, await change(first, { name: "333333" }));
@@ -173,6 +176,7 @@ export async function tour(language: string): Promise<Map<string, string>> {
   ]);
   await change(many[0]!, { state: "blocked" }, "/state");
   const blocked = `${many[0]} ${uuid(changes - 1)}`;
+  await see("blocked links", "/?state=blocked");
   await refused("restore one", 200, "/bulk", [
     ["action", "restore"],
     ["link", blocked],
@@ -190,7 +194,7 @@ export async function tour(language: string): Promise<Map<string, string>> {
   await sql("INSERT INTO requests VALUES ('2026-12-24', 60000)");
   await see("half of the requests", "/");
   await sql("UPDATE requests SET count = 90000");
-  await see("most of the requests", "/settings");
+  await see("most of the requests", "/");
   await post("/settings", { ...settings, plan: "paid", statistics: "off", time_zone: "Asia/Taipei" });
   await see("settings of a paid plan", "/settings");
   await see("statistics turned off", page);
