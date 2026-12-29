@@ -9,6 +9,49 @@
     "typescript/switch-exhaustiveness-check": "error",
     "eslint/eqeqeq": "error",
     "import/no-cycle": "error",
+    // A value without a known type would switch off the type check for everything it touches.
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-call": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-return": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-unnecessary-condition": "error",
+    // A missing text or yes/no counts as empty or no. Numbers must be compared, because 0 is not missing.
+    "typescript/strict-boolean-expressions": ["error", { "allowNullableBoolean": true, "allowNullableString": true }],
+    "typescript/prefer-nullish-coalescing": "error",
+    "typescript/restrict-plus-operands": "error",
+    "typescript/prefer-includes": "error",
+    "typescript/no-confusing-void-expression": ["error", { "ignoreArrowShorthand": true }],
+    "typescript/strict-void-return": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/require-await": "error",
+    "typescript/return-await": "error",
+    "typescript/only-throw-error": "error",
+    "typescript/prefer-promise-reject-errors": "error",
+    "typescript/use-unknown-in-catch-callback-variable": "error",
+    "typescript/no-invalid-void-type": "error",
+    "typescript/no-deprecated": "error",
+    "typescript/ban-ts-comment": "error",
+    // "then" with a second function deals with the failure as well.
+    "promise/catch-or-return": ["error", { "allowThen": true }],
+    "promise/no-return-in-finally": "error",
+    "eslint/array-callback-return": "error",
+    "eslint/no-loop-func": "error",
+    "eslint/no-multi-assign": "error",
+    "eslint/no-promise-executor-return": "error",
+    "eslint/no-regex-spaces": "error",
+    "eslint/no-self-compare": "error",
+    "eslint/no-sequences": "error",
+    "eslint/no-unreachable-loop": "error",
+    "eslint/no-useless-assignment": "error",
+    "eslint/prefer-const": "error",
+    "eslint/radix": "error",
+    "oxc/bad-bitwise-operator": "error",
+    "unicorn/no-abusive-eslint-disable": "error",
+    "unicorn/no-negation-in-equality-check": "error",
+    "unicorn/no-object-as-default-parameter": "error",
+    "vitest/prefer-strict-equal": "error",
     // Steps that depend on each other run one after another on purpose.
     "eslint/no-await-in-loop": "off",
     // Database rows and parsed files have no type of their own. The queries next to them say what they hold.
@@ -24,6 +67,32 @@
     "vitest/expect-expect": "off"
   },
   "overrides": [
+    {
+      "files": ["test/**"],
+      "rules": {
+        "typescript/no-non-null-assertion": "off",
+        // A stand-in for a function that waits may itself have nothing to wait for.
+        "typescript/require-await": "off"
+      }
+    },
+    {
+      // Node's own type of "execFile" does not fit the one of "promisify", although they are made for each other.
+      "files": ["scripts/database.ts", "test/unit/backup.test.ts"],
+      "rules": { "typescript/strict-void-return": "off" }
+    },
+    {
+      // Plain JavaScript, so most values have no known type.
+      "files": ["public/**"],
+      "rules": {
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-return": "off",
+        "typescript/strict-boolean-expressions": "off",
+        "typescript/strict-void-return": "off"
+      }
+    },
     {
       // Links must keep working whatever happens to the admin pages, so nothing on their path may import those.
       "files": ["src/redirect/**", "src/clicks/**", "src/links/**", "src/settings.ts", "src/usage.ts", "src/health.ts"],
