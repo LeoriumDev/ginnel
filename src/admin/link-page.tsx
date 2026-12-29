@@ -90,7 +90,7 @@ export const LinkPage: FC<{
       </p>
       {oldNames.length > 0 && (
         <p class="hint">
-          {link.state === "active" ? t.link.oldNames : t.link.oldNamesReserved}{" "}
+          {link.state === "active" ? t.link.oldNames : t.link.oldNamesReserved}
           {oldNames.map((name, index) => (
             <>
               {index > 0 && t.link.comma}

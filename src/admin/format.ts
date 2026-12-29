@@ -7,13 +7,17 @@ export interface Formats {
   /** The day something happened, with the year only if it is not this year. */
   date: (iso: string, timeZone: string, now: Date) => string;
   /** A calendar day such as "2026-12-24", which has no time zone. */
-  day: (day: string, options: Intl.DateTimeFormatOptions) => string;
+  day: (day: string, parts: "day" | "day and year" | "month") => string;
   /** The name of a country by its two letters. */
   country: (code: string) => string;
 }
 
-/** Writes numbers, dates and countries as a language does. "dates" can name another variant of it for dates. */
-export function formatsFor(language: string, dates = language): Formats {
+/**
+ * Writes numbers, dates and countries as a language does. "dates" can name another variant of it for dates. Months are
+ * words such as "Dec", or digits where those take less room, as in "12/24".
+ */
+export function formatsFor(language: string, dates = language, months: "words" | "digits" = "words"): Formats {
+  const short = months === "words" ? "short" : "numeric";
   // Making a formatter takes far longer than using it, and one page can show a hundred dates. Each is made when it is
   // first needed, so that a redirect and the other languages do not wait for it.
   const kept = new Map<string, Intl.DateTimeFormat>();
@@ -28,13 +32,20 @@ export function formatsFor(language: string, dates = language): Formats {
   };
   return {
     number: (value) => (numbers ??= new Intl.NumberFormat(language)).format(value),
-    moment: (iso, timeZone) => format(iso, { timeZone, dateStyle: "medium", timeStyle: "short" }),
+    moment: (iso, timeZone) =>
+      format(iso, { timeZone, dateStyle: months === "words" ? "medium" : "short", timeStyle: "short" }),
     date: (iso, timeZone, now) => {
       const year = (moment: string) => format(moment, { timeZone, year: "numeric" });
       const thisYear = year(iso) === year(now.toISOString());
-      return format(iso, { timeZone, day: "numeric", month: "short", ...(thisYear ? {} : { year: "numeric" }) });
+      return format(iso, { timeZone, day: "numeric", month: short, ...(thisYear ? {} : { year: "numeric" }) });
     },
-    day: (day, options) => format(`${day}T00:00:00Z`, { timeZone: "UTC", ...options }),
+    day: (day, parts) =>
+      format(`${day}T00:00:00Z`, {
+        timeZone: "UTC",
+        month: short,
+        ...(parts === "month" ? {} : { day: "numeric" }),
+        ...(parts === "day" ? {} : { year: "numeric" }),
+      }),
     country: (code) => {
       try {
         return (countries ??= new Intl.DisplayNames(language, { type: "region", fallback: "code" })).of(code) ?? code;
@@ -92,16 +103,9 @@ export function toBars(days: readonly Share[], formatDay: Formats["day"], wanted
     const bar = bars.get(key);
     if (bar) bar.clicks += day.clicks;
     else {
-      const label =
-        unit === "Month"
-          ? formatDay(day.value, { month: "short", year: "numeric" })
-          : formatDay(day.value, {
-              day: "numeric",
-              month: "short",
-              // The same day of two years would look the same.
-              ...(days.length > 364 ? { year: "numeric" } : {}),
-            });
-      bars.set(key, { label, clicks: day.clicks });
+      // In a range of a year, the same day of two years would look the same.
+      const parts = unit === "Month" ? "month" : days.length > 364 ? "day and year" : "day";
+      bars.set(key, { label: formatDay(day.value, parts), clicks: day.clicks });
     }
   });
   return { unit, bars: [...bars.values()] };

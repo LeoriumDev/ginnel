@@ -191,10 +191,11 @@ export const en = {
     copy: "Copy the short link",
     open: "Open",
     url: "Leads to",
-    /** Between two old names of the link. */
+    /** Between two names or two numbers in a line. */
     comma: ", ",
-    oldNames: "Old names that still work:",
-    oldNamesReserved: "Old names, also reserved:",
+    /** The old names follow in the same line. Chinese has no space there. */
+    oldNames: "Old names that still work: ",
+    oldNamesReserved: "Old names, also reserved: ",
     share: "Share",
     qr: (address: string) => `QR code for ${address}`,
     svg: "SVG for print",

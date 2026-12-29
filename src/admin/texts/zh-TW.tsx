@@ -1,7 +1,7 @@
 import { formatsFor } from "../format.ts";
 import type { en } from "./en.tsx";
 
-const format = formatsFor("zh-TW");
+const format = formatsFor("zh-TW", "zh-TW", "digits");
 const { number } = format;
 
 /** Traditional Chinese as it is written in Taiwan. Texts for visitors are quoted in English, because they are. */
@@ -226,17 +226,17 @@ export const zhTW: typeof en = {
     ),
     average: (clicks) => (
       <>
-        平均每天 <strong>{number(clicks)}</strong> 次
+        <strong>{number(clicks)}</strong> 每日平均
       </>
     ),
     best: (clicks, day) => (
       <>
-        最多的一天 <strong>{number(clicks)}</strong> 次，{day}
+        <strong>{number(clicks)}</strong> 單日最高，{day}
       </>
     ),
     throughQr: (clicks) => (
       <>
-        透過 QR Code <strong>{number(clicks)}</strong> 次
+        <strong>{number(clicks)}</strong> 來自 QR Code
       </>
     ),
     units: {
@@ -257,7 +257,7 @@ export const zhTW: typeof en = {
       },
     },
     unit: "加總單位",
-    weekOf: (day) => `${day}起一週`,
+    weekOf: (day) => `${day} 起一週`,
     bar: (label, clicks) => `${label}：${number(clicks)}`,
     table: "以表格顯示",
     clicks: "點擊",

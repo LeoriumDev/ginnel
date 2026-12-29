@@ -22,18 +22,20 @@ test("a date is a day in the owner's time zone and names the year only when it i
 });
 
 test("each language writes dates, numbers and countries its own way, also when both are used", () => {
-  const chinese = formatsFor("zh-TW");
+  const chinese = formatsFor("zh-TW", "zh-TW", "digits");
   const now = new Date("2026-06-01T00:00:00Z");
   const all = [english, chinese].map((format) => [
     format.date("2025-12-31T17:00:00Z", "UTC", now),
-    format.day("2026-12-24", { day: "numeric", month: "short" }),
-    format.moment("2026-12-24T12:30:00Z", "Asia/Taipei"),
+    format.day("2026-12-24", "day"),
+    format.day("2026-12-24", "month"),
+    // Some versions of the language data put a special space before the time.
+    format.moment("2026-12-24T12:30:00Z", "Asia/Taipei").replaceAll(/\s/g, " "),
     format.number(1234.5),
     format.country("JP"),
   ]);
   expect(all).toStrictEqual([
-    ["31 Dec 2025", "24 Dec", "24 Dec 2026, 20:30", "1,234.5", "Japan"],
-    ["2025年12月31日", "12月24日", "2026年12月24日 晚上8:30", "1,234.5", "日本"],
+    ["31 Dec 2025", "24 Dec", "Dec 2026", "24 Dec 2026, 20:30", "1,234.5", "Japan"],
+    ["2025/12/31", "12/24", "2026/12", "2026/12/24 晚上8:30", "1,234.5", "日本"],
   ]);
 });
 
