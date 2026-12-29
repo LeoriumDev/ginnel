@@ -39,4 +39,5 @@ The [Workers Paid plan](https://developers.cloudflare.com/workers/platform/prici
 | Many iPads count as macOS, and Brave and some other browsers as Chrome | That is what they say about themselves |
 | Hours, systems, browsers and referring sites cannot be filtered or combined, and are shown for at most 366 days at once | Combined, they would describe [single visits](privacy.md#the-level-full) |
 | Bots that pretend to be a person count as people | No shortener can tell them apart for certain |
-| No API, no teams, and only in English | Planned: Traditional Chinese for 0.3, the API for 0.5 and more languages for 0.7, before 1.0.0. Teams come later. See the [roadmap](../ROADMAP.md) |
+| Visitors see the pages for missing, blocked and busy links in English only | The admin pages are in English and Traditional Chinese. More languages, also for visitors, are planned for 0.7 |
+| No API and no teams | The API is planned for 0.5, teams for after 1.0.0. See the [roadmap](../ROADMAP.md) |

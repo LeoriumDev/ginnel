@@ -8,7 +8,7 @@ The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). [COMP
 
 - QR codes in your own two colors, with an image in the middle. Ginnel refuses a design that phones could have trouble reading. Codes that are already printed keep working
 - The admin pages in Traditional Chinese. They follow the browser, or the new setting **Language**. The pages that visitors see are still English
-- Clicks by time of day, system, browser and referring site, for each link. This is off until you turn it on in the settings. It writes a second database row for each click, so on the free plan, counting stops at about 40,000 requests a day instead of 80,000. Links work on
+- The level **Full** under **Settings → Statistics**. It counts the time of day, system, browser and referring site of each link's clicks. It is off until you choose it. It writes two database rows per click instead of one, so on the free plan, counting stops at about 40,000 requests a day instead of 80,000. The links go on working
 - `npm run export` writes these details as a third file, and backups contain them together with the QR design
 - A README in Traditional Chinese
 - Documentation pages for the first link, updating, backup and restore, removing, and privacy, and [a website](https://ginnel.leorium.com) made from all pages in `docs/`
@@ -19,6 +19,7 @@ The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). [COMP
 
 ### Changed
 
+- The warning about the free plan's daily limit also looks at written rows
 - **Updating** adds two empty tables and turns nothing on. Links, clicks and settings stay as they are
 
 ## 0.2.0 - 2026-12-29

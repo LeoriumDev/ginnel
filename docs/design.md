@@ -62,13 +62,17 @@ One counter per link, day, name, address type, kind of visitor, source, country 
 
 Cloudflare Access shows the login page. The program checks the signed proof again: signature, team, application, expiry, kind of login, and that the address is in `OWNER_EMAILS`. This covers an Access rule that is missing or too generous. Forms are only accepted if the browser says they came from the admin address, so another website cannot press the buttons. **Log out** ends the login at Cloudflare, which covers every application of the same Zero Trust team.
 
+## Languages
+
+Every word on the admin pages is in one file per language, in `src/admin/texts/`. The setting **Language** decides, or else the browser. Each language has the same type as English, so a missing text does not compile. A test opens every page with marks in place of the texts, and finds words that somebody wrote directly into a page.
+
 ## What was left out, and why
 
 | Idea | Why not |
 |---|---|
 | A fast copy of all links in KV | A second truth. It could bring back a blocked link, and it needs a repair job. The database answers fast enough |
 | Cloudflare Analytics Engine | It estimates from samples when busy, and keeps data for three months only. Counting in the database is exact and simpler |
-| Counting visitors | Needs a mark per person. Planned as an option |
+| Counting visitors | Needs a mark per person. Planned for 0.7, as an option |
 | Deleting for good | A freed name could later lead a printed code to a stranger's page |
 | A QR design for each link | More to check and to keep the same. One for all links can be extended later |
 | Permanent redirects (301) | Browsers keep them, so an edit would not reach everyone |
