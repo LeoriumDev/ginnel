@@ -30,9 +30,10 @@ Take the version that worked last from the list. Without one, Wrangler takes the
 
 ### Back to 0.2 with the level "Full"
 
-0.2 does not know this level. It counts like Basic, and your links and numbers stay. Two things need care:
+0.2 does not know this level. It counts like Basic, and your links and numbers stay. Three things need care:
 
 - **On the free plan, the same day can become too much for the database.** Full writes two rows per click, but 0.2 believes it was one and goes on counting. If there were more than about 15,000 requests today, choose **Off** under **Settings → Statistics** until midnight UTC, before or after going back. Otherwise all links could stop.
+- **0.2 makes incomplete backups.** Its `npm run backup` leaves out what only 0.3 knows: the numbers of the level Full and the design of the QR codes. Make a backup with 0.3 before `git checkout`. The database itself keeps both.
 - **Full can come back by itself.** 0.2 leaves this choice in the database, so Full counts again after the next update. If you do not want that, choose **Off** or **Basic** before you go back. If you no longer could, look at the settings right after that update.
 
 ## A link leads somewhere dangerous

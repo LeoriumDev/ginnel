@@ -374,7 +374,11 @@ describe("the commands", () => {
     await expect(run2("restore", file)).rejects.toThrow("differs from the backup");
   }, 180_000);
 
-  test.each(["DROP TRIGGER names_keep_delete", "DROP TABLE requests"])(
+  test.each([
+    "DROP TRIGGER names_keep_delete",
+    "DROP TABLE requests",
+    "CREATE TRIGGER lose AFTER INSERT ON details BEGIN DELETE FROM details; END",
+  ])(
     "a restore after %s says so",
     async (damage) => {
       const [run2, folder] = [await project(), await mkdtemp(join(tmpdir(), "ginnel-files-"))];

@@ -254,7 +254,7 @@ export const en = {
     save: "Save design",
     reset: "Back to plain black",
     saveHint:
-      "Saving first tests codes of all sizes. If Cloudflare shows an error page instead, nothing was saved. Go back and try again.",
+      "Saving an image first tests codes of all sizes. If Cloudflare shows an error page instead, nothing was saved. Wait a moment and try again, or use only colors.",
     noHistory: "The history of a link does not show changes of the design.",
     refused: (reason: string) => `Not saved. ${reason}`,
     /** Why a design was refused, and what helps. */

@@ -4,7 +4,7 @@ One small program (a Cloudflare Worker) and one database (D1). Nothing else.
 
 ```
 visitor ──▶ go.example.com ──────────────▶ Worker ──▶ D1 ──▶ 302 to the destination
-                                              └─ after answering: add 1 to a counter
+                                              └─ nobody waits for it: add 1 to a counter
 owner ────▶ admin.example.com ─▶ Access ─▶ Worker (checks the login again) ──▶ D1
 ```
 
@@ -21,7 +21,7 @@ owner ────▶ admin.example.com ─▶ Access ─▶ Worker (checks the 
 | Strangers cannot open the admin page | Access, and a second check in the code. Anything unclear is refused | `access.test.ts` |
 | Nothing about a single visit is stored | There is no table for it, only counts per day. Everything a visitor sends becomes one of a few fixed words. The one exception is the hostname of the referring site, and only with the level Full | `redirect.test.ts`, `details.test.ts` |
 | A backup can really be restored | The restore reads everything back, compares it, and checks that every link and name matches its history | `test/unit/backup.test.ts` |
-| A saved QR design can be scanned | Test codes of all sizes are read before saving. If one fails, nothing is saved | `test/unit/design.test.ts`, `qr-page.test.ts` |
+| A saved QR design can be scanned | The colors need enough contrast. With an image, test codes of all sizes are read before saving. If one fails, nothing is saved | `test/unit/design.test.ts`, `qr-page.test.ts` |
 | Old links and old backups work with new versions | Files in `test/compatibility/` that are never edited | `compatibility.test.ts` |
 
 ## Links

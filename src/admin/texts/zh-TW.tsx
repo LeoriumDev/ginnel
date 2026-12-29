@@ -223,7 +223,8 @@ export const zhTW: typeof en = {
     noImage: "不放圖片",
     save: "儲存設計",
     reset: "恢復成黑白",
-    saveHint: "儲存前會先測試各種大小的 QR Code。如果出現 Cloudflare 的錯誤頁面，表示沒有儲存，請回到上一頁再試一次。",
+    saveHint:
+      "儲存圖片前，會先測試各種大小的 QR Code。如果出現 Cloudflare 的錯誤頁面，表示沒有儲存。請稍等一下再試，或只用顏色。",
     noHistory: "連結的變更紀錄不包含設計的變更。",
     refused: (reason) => `沒有儲存。${reason}`,
     reasons: {
