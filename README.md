@@ -11,7 +11,9 @@ Your own domain, your own Cloudflare account, no server to run.
 
 [![Release](https://img.shields.io/github/v/release/LeoriumDev/ginnel)](https://github.com/LeoriumDev/ginnel/releases) [![Check](https://github.com/LeoriumDev/ginnel/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/LeoriumDev/ginnel/actions/workflows/check.yml) [![License: MIT](https://img.shields.io/github/license/LeoriumDev/ginnel)](LICENSE)
 
-[Install](docs/setup.md) · [Documentation](#documentation) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
+[Install](docs/setup.md) · [Documentation](https://ginnel.leorium.com) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
+
+English · [正體中文](README.zh-TW.md)
 
 </div>
 
@@ -29,7 +31,7 @@ Ginnel turns long addresses into short ones on a domain you own, such as `go.exa
 
 - **A printed link never breaks.** Rename a link and its old names keep working. A name is never given to another link, not even after you delete the first one.
 - **Nothing is lost.** Every change to a link's name, destination, note or state is kept, with who made it and when. The database itself refuses such a change without a history entry.
-- **Private by design.** No IP addresses, no cookies and no record of single visits. Only daily totals are stored.
+- **Private by design.** No IP addresses, no cookies and no record of single visits. Only totals are stored, and you choose how detailed they are.
 - **Free to run.** One small Worker and one D1 database, on Cloudflare's free plan.
 
 ## Features
@@ -44,16 +46,19 @@ Ginnel turns long addresses into short ones on a domain you own, such as `go.exa
 **QR codes**
 
 - SVG for print and PNG for screens
+- Your own colors, and an image in the middle. Ginnel refuses a design that phones could have trouble reading
 - Visits through a code are counted separately
 
 **Statistics**
 
 - Clicks by day, week or month, between any two days
 - By country, kind of device and source, such as YouTube or a newsletter
+- By time of day, system, browser and referring site, if you turn it on
 - Bots and link previews are shown apart from people
 
 **Operation**
 
+- Admin pages in English and Traditional Chinese
 - Guided setup that checks each step
 - Updates with one command, which makes a backup first
 - Restore with a check of its own result
@@ -91,6 +96,8 @@ The setup asks for your addresses, creates the database, explains the login page
 To update later, run `npm run update`.
 
 ## Documentation
+
+All pages are also at [ginnel.leorium.com](https://ginnel.leorium.com), with a search.
 
 | Page | What it covers |
 |---|---|

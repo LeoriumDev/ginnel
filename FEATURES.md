@@ -57,7 +57,7 @@ Compared with [Sink](https://github.com/miantiao-me/Sink), [Shlink](https://gith
 
 | # | Feature | Stage | Found in |
 |---|---|---|---|
-| 28 | Clicks, visitors and referring sites | 1 | most |
+| 28 | Clicks and referring sites; number of visitors follows in stage 2 | 1 | most |
 | 29 | Trends by hour, day, week and month | 1 | Sink, Shlink, YOURLS |
 | 30 | Country; region, city and map follow in stage 2 | 1 | Sink, Shlink |
 | 31 | Device, system and browser; language follows in stage 2 | 1 | Sink |
