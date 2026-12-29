@@ -2,7 +2,7 @@
 
 The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). [COMPATIBILITY.md](COMPATIBILITY.md) explains the version numbers.
 
-## Unreleased
+## 0.3.0 - 2026-12-29
 
 ### Added
 
@@ -21,6 +21,7 @@ The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). [COMP
 ### Fixed
 
 - On narrow phones, the button that copies a link stays beside its name, and names have more room
+- A request with an extremely long browser text is no longer answered late
 
 ## 0.2.0 - 2026-12-29
 
