@@ -28,4 +28,4 @@ The [Workers Paid plan](https://developers.cloudflare.com/workers/platform/prici
 | A backup has to fit into memory: about two million click counters | A very large installation needs [Cloudflare's own export](https://developers.cloudflare.com/d1/best-practices/import-export-data/) |
 | Only clicks are counted, not visitors | Counting people needs data about each visit, which this version does not store |
 | Bots that pretend to be a person count as people | No shortener can tell them apart for certain |
-| No API, no teams, and only in English | See the [roadmap](../ROADMAP.md) |
+| No API, no teams, and only in English | Planned: Traditional Chinese for 0.3, the API for 0.5 and more languages for 0.7, before 1.0.0. Teams come later. See the [roadmap](../ROADMAP.md) |

@@ -62,7 +62,7 @@ What each version contains, what it must pass, and what we promise not to break.
 | 0.4 | Safety | 46, 47, 48, 49, 53 |
 | 0.5 | API, command line, MCP, AI skill, documentation for AI | 59, 60, 61, 62, 63 |
 | 0.6 | Daily work with links | 5, 7, 8, 9, 10, 11, 12, 13, 16 |
-| 0.7 | Sharing, reports, trying it out | 18, 36, 37, 38, 39, 70, 71, 78, 80 |
+| 0.7 | Sharing, reports, more languages, trying it out | 18, 36, 37, 38, 39, 70, 71, 78, 80, 81 |
 
 The API comes early, so its shape is tested by real use before 1.0.0 fixes it. Each version updates its documentation in the same change as the code.
 
@@ -81,6 +81,7 @@ No new features. First 1.0.0-rc.1, used for at least four weeks.
 
 - Search, light and dark, keyboard use, "copy page for AI", `llms.txt`, an edit link on every page
 - English is complete. Traditional Chinese covers Learn and Do
+- The admin page can be used in every language of feature 81. A check finds a text that is missing in one of them
 - Broken links and examples that do not run fail the checks
 
 **Project**
@@ -112,7 +113,7 @@ Order depends on what people ask for.
 | Redirects and domains | 3, 14, 15, 19, 20, 21, 22, 23, 24 |
 | Deeper statistics | 40, 41, 42, 67 |
 | Connections | 54, 65, 66, 68, 69 |
-| Look and languages | 81, 82, 83 |
+| Look | 82, 83 |
 | Apps | 72, 73, 74 |
 
 ## Where the documentation lives

@@ -140,7 +140,7 @@ Compared with [Sink](https://github.com/miantiao-me/Sink), [Shlink](https://gith
 | 78 | "Deploy to Cloudflare" button | 2 | new |
 | 79 | One-command updates with an automatic backup first | 2 | new |
 | 80 | Demo mode | 2 | Sink |
-| 81 | Nine or more further languages | 3 | Sink |
+| 81 | Nine or more further languages | 2 | Sink |
 | 82 | Own name, logo, colors and pages | 3 | Kutt |
 | 83 | Public page that shows a collection's links | 3 | Bitly, Rebrandly |
 
