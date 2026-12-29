@@ -80,13 +80,20 @@ const read = ({ width, height, data }: Gray): string | null => {
   }
 };
 
-/** Reads the image on its own, with the free edge that a code needs around it. */
+/**
+ * Reads the image on its own, with the free edge that a code needs around it. First its colors are spread from black to
+ * white, because some scanners read a pale code that this decoder misses.
+ */
 function isCode(image: Gray): boolean {
+  const [darkest, lightest] = image.data.reduce(([low, high], value) => [Math.min(low, value), Math.max(high, value)], [
+    255, 0,
+  ] as [number, number]);
+  const spread = image.data.map((value) => ((value - darkest) * 255) / (lightest - darkest || 1));
   const edge = 16;
   const [width, height] = [image.width + 2 * edge, image.height + 2 * edge];
   const data = new Uint8Array(width * height).fill(255);
   for (let y = 0; y < image.height; y++)
-    data.set(image.data.subarray(y * image.width, (y + 1) * image.width), (y + edge) * width + edge);
+    data.set(spread.subarray(y * image.width, (y + 1) * image.width), (y + edge) * width + edge);
   return read({ width, height, data }) !== null;
 }
 

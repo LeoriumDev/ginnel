@@ -78,6 +78,13 @@ describe("the check before saving", { timeout: 30_000 }, () => {
     for (const image of [dark, light]) expect(await checkDesign({ ...plain, image })).toBe("image-is-code");
   });
 
+  test("refuses a pale code, which some scanners read although others do not", async () => {
+    for (const shade of [200, 215, 230, 245]) {
+      const image = await toImage((x, y) => (isDark(x, y) ? [shade, shade, shade, 255] : CLEAR));
+      expect(await checkDesign({ ...plain, image }), String(shade)).toBe("image-is-code");
+    }
+  });
+
   test("refuses rings with a dot in all common shapes", async () => {
     const rings: Record<string, Drawing> = {
       "like the corner of a code": ring(0.5, 0.5, 0.5, 2 / 7, 3 / 7, BLACK, true),
@@ -95,6 +102,8 @@ describe("the check before saving", { timeout: 30_000 }, () => {
       "gray with a very wide edge": ring(0.35, 0.35, 0.3, 0.47, 0.34, GRAY, true),
       "light gray": ring(0.5, 0.5, 0.45, 0.28, 0.43, [170, 170, 170, 255]),
     };
+    const [dark, onDark] = [ring(0.5, 0.5, 0.45, 0.28, 0.43, BLACK), [100, 100, 100, 255]];
+    rings["black on dark gray"] = (x, y) => (dark(x, y)[3] === 0 ? onDark : BLACK);
     for (const [name, drawing] of Object.entries(rings))
       expect(await checkDesign({ ...plain, image: await toImage(drawing) }), name).toBe("image-is-corner");
   });
