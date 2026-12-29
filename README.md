@@ -69,6 +69,13 @@ Ginnel turns long addresses into short ones on a domain you own, such as `go.exa
   <img src="docs/links-light.png" alt="The list of links, with their collections, notes and clicks of the last 7 days">
 </picture>
 
+With the level **Full**, a link's page also shows this:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/details-dark.png">
+  <img src="docs/details-light.png" width="600" alt="Clicks by time of day, system, browser and referring site">
+</picture>
+
 ## Try it
 
 You need [Node.js](https://nodejs.org) 22.19 or newer. This runs on your own computer, without a Cloudflare account:

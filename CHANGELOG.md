@@ -13,14 +13,14 @@ The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). [COMP
 - A README in Traditional Chinese
 - Documentation pages for the first link, updating, backup and restore, removing, and privacy, and [a website](https://ginnel.leorium.com) made from all pages in `docs/`
 
-### Fixed
-
-- On narrow phones, the button that copies a link stays beside its name, and names have more room
-
 ### Changed
 
 - The warning about the free plan's daily limit also looks at written rows
 - **Updating** adds two empty tables and turns nothing on. Links, clicks and settings stay as they are
+
+### Fixed
+
+- On narrow phones, the button that copies a link stays beside its name, and names have more room
 
 ## 0.2.0 - 2026-12-29
 

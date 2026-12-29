@@ -71,6 +71,13 @@ Ginnel 把長網址變成你自己網域上的短網址，例如 `go.example.com
   <img src="docs/links-light.png" alt="連結清單，有分類、備註和最近 7 天的點擊">
 </picture>
 
+選擇「完整」等級後，連結的頁面還會顯示：
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/details-dark.png">
+  <img src="docs/details-light.png" width="600" alt="依時段、作業系統、瀏覽器和參照網站分類的點擊">
+</picture>
+
 ## 試用
 
 你需要 [Node.js](https://nodejs.org) 22.19 以上的版本。這會在你自己的電腦上執行，不需要 Cloudflare 帳號：

@@ -38,13 +38,13 @@ The browser tests use the Chrome on your computer.
 4. Rebuilding a table drops its triggers. Create them again; new ones also belong in `src/complete.ts`.
 5. `npm test` updates a database of every earlier release and makes one edit in it exactly as that release writes it. Before a release, add its `backup-….json` and `database-….sql` to `test/compatibility/`.
 
+After changing `wrangler.example.jsonc`, run `npx wrangler types --config=wrangler.example.jsonc`.
+
 ## Changing the admin pages
 
 1. Every text goes into `src/admin/texts/`, in all languages. For a new language, copy `en.tsx` and add it to `index.ts`.
 2. A new page, or a new state of one, gets a visit in `test/support/tour.ts`. The tests then look for forgotten and unused texts there.
 3. The pages have to work without JavaScript, at a width of 320 pixels, and in light and dark.
-
-After changing `wrangler.example.jsonc`, run `npx wrangler types --config=wrangler.example.jsonc`.
 
 ## Releasing a version
 

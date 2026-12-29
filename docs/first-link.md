@@ -29,6 +29,11 @@ The source is [optional](#learn-where-clicks-come-from). A name has the letters 
 
 Open the short address, then load the link's page again. It shows clicks per day, countries and kinds of device. With the level **Full** under **Settings**, it also shows the time of day, systems, browsers and referring sites. [Privacy](privacy.md) says what that stores.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="details-dark.png">
+  <img src="details-light.png" alt="Clicks by time of day, system, browser and referring site">
+</picture>
+
 - **A click is one visit.** The same person twice counts twice.
 - **Bots and link previews are not clicks.** They are listed below the numbers as "Not included".
 - Days follow the time zone under **Settings**, which is UTC until you change it.
