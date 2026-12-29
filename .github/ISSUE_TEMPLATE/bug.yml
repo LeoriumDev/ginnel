@@ -1,0 +1,48 @@
+name: Bug
+description: Something does not work as described
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This issue will be public.** Do not paste account IDs, email addresses or private links, also not in pictures or logs. Write `go.example.com` instead of your own domain.
+
+        Is it a security problem? [Report it privately](https://github.com/LeoriumDev/ginnel/security/advisories/new) instead.
+
+        [When something goes wrong](https://github.com/LeoriumDev/ginnel/blob/main/docs/runbook.md) and [Limits and costs](https://github.com/LeoriumDev/ginnel/blob/main/docs/limits.md) may already have the answer.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The line `version` in `package.json`.
+      placeholder: 0.2.0
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: What did you do?
+      description: Step by step, so someone else can repeat it.
+      placeholder: |
+        1. Open the page of a link
+        2. Choose …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: seen
+    attributes:
+      label: What did you see instead?
+      description: The exact message helps most. Remove private details first.
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: For example your browser, your system and Node.js version, or whether it worked before.

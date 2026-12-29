@@ -1,0 +1,26 @@
+name: Idea
+description: Something Ginnel could do, or do better
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The [roadmap](https://github.com/LeoriumDev/ginnel/blob/main/ROADMAP.md) and the [list of features](https://github.com/LeoriumDev/ginnel/blob/main/FEATURES.md) show what is planned. If your idea is there, say what matters to you about it.
+
+        This issue will be public. Do not paste account IDs, email addresses or private links.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do?
+      description: The problem, not only the solution. When does it happen, and how often?
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: What do you do today instead?
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work?
+      description: Skip this if you do not know. The problem is enough.

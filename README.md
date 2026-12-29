@@ -103,7 +103,7 @@ To update later, run `npm run update`.
 
 ## Contributing
 
-Bug reports and small fixes are welcome. For a new feature, please [open an issue](https://github.com/LeoriumDev/ginnel/issues) first. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run the checks. Please report security problems [privately](SECURITY.md).
+Bug reports and small fixes are welcome. For a new feature, please [open an issue](https://github.com/LeoriumDev/ginnel/issues) first. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run the checks. If you need help, see [SUPPORT.md](SUPPORT.md). Please report security problems [privately](SECURITY.md).
 
 ## License
 

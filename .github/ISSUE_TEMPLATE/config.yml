@@ -1,0 +1,6 @@
+# Questions have no form of their own, so the blank issue stays available.
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem
+    url: https://github.com/LeoriumDev/ginnel/security/advisories/new
+    about: Report it privately here. Please do not open a public issue.
