@@ -487,4 +487,12 @@ describe("the update", () => {
     await world.setup({ deploy: true });
     expect(world.versions).toHaveLength(3);
   });
+
+  test("updates any number of links if the change writes only a few rows", async () => {
+    const world = await finished();
+    world.tables = { schema: "2", links: 30_000 };
+    await world.setup({ deploy: true });
+    expect(world.count("wrangler d1 migrations")).toBe(1);
+    expect(world.versions).toHaveLength(2);
+  });
 });

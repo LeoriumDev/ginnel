@@ -32,7 +32,7 @@ The browser tests use the Chrome on your computer.
 
 ## Changing the database
 
-1. Add `migrations/<next number>_….sql`. Installations already have links, so a new column needs a default value.
+1. Add `migrations/<next number>_….sql`. Installations already have links, so a new column needs a default value. If it writes rows for every link, such as a new index, raise `LAST_LARGE` in `scripts/guide.ts`.
 2. End it with `UPDATE settings SET value = '<next number>' WHERE key = 'schema';` and raise `SCHEMA` in `src/health.ts`.
 3. For a new value of a link, start in `src/links/values.ts`: the type check then names most other places. The triggers copy and compare values too, so replace those as well.
 4. Rebuilding a table drops its triggers. Create them again; new ones also belong in `src/complete.ts`.

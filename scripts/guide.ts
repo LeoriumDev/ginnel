@@ -225,10 +225,13 @@ async function readSize({ run }: Tools): Promise<Size | undefined> {
 
 const countMigrations = async (): Promise<number> => (await readdir("migrations")).length;
 
-/** New tables or indexes can need several written rows for each link, and the free plan allows 100,000 a day. */
+/** The newest file in migrations/ that writes rows for every link, such as a new index. Newer ones write only a few. */
+const LAST_LARGE = 2;
+
+/** Such a change can need several written rows for each link, and the free plan allows 100,000 a day. */
 async function checkSize(tools: Tools, command: string): Promise<void> {
   const size = await readSize(tools);
-  if (size && size.links > 20_000 && Number(size.schema) < (await countMigrations())) {
+  if (size && size.links > 20_000 && Number(size.schema) < LAST_LARGE) {
     throw new Error(
       `This changes the database, and ${size.links} links could use up the free plan's daily limit. Then every link ` +
         `stops until midnight UTC. Nothing was changed. If your account has the paid plan, run: npm run ${command} -- --paid`,
