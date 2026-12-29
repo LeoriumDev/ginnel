@@ -13,7 +13,7 @@ export const { sign } = login;
 
 export const OWNER_HEADERS = async () => ({ "cf-access-jwt-assertion": await sign() });
 
-export type Options = { world?: Partial<World>; db?: D1Database };
+export type Options = { world?: Partial<World>; db?: D1Database; headers?: Record<string, string> };
 
 /** Sends one request through the whole Worker and waits for the work it does after answering. */
 export async function send(request: Request, options: Options = {}): Promise<Response> {
@@ -47,7 +47,8 @@ export function open(
 }
 
 export async function adminGet(path: string, options: Options = {}): Promise<Response> {
-  return send(new Request(ADMIN + path, { headers: { "cf-access-jwt-assertion": await sign() } }), options);
+  const headers = { "cf-access-jwt-assertion": await sign(), ...options.headers };
+  return send(new Request(ADMIN + path, { headers }), options);
 }
 
 export async function adminPost(
@@ -59,7 +60,11 @@ export async function adminPost(
     new Request(ADMIN + path, {
       method: "POST",
       body: new URLSearchParams(fields),
-      headers: { "cf-access-jwt-assertion": await sign({ email: options.email ?? OWNER }), origin: ADMIN },
+      headers: {
+        "cf-access-jwt-assertion": await sign({ email: options.email ?? OWNER }),
+        origin: ADMIN,
+        ...options.headers,
+      },
       redirect: "manual",
     }),
     options,

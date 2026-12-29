@@ -4,7 +4,7 @@ import { type NewChange, saveChanges } from "../../src/links/store.ts";
 import type { Values } from "../../src/links/values.ts";
 import { withFault } from "../support/faults.ts";
 import { Page } from "../support/page.ts";
-import { adminPost, create, edit, open, row, setState } from "../support/site.ts";
+import { ADMIN, adminGet, adminPost, create, edit, open, row, send, setState } from "../support/site.ts";
 
 // Everything here goes through the pages: forms are read from the HTML, filled in and sent as they are.
 
@@ -425,6 +425,24 @@ describe("statistics", () => {
     ]);
   });
 
+  test("weeks are named by their first day, and an unusual country is not a mistake", async () => {
+    const id = await sample();
+    await add(id, { country: "T1" }, 1);
+    await add(id, { country: "A1" }, 2);
+    const page = await (await Page.open(`/links/${id}`)).follow("Weeks");
+    expect(page.rows("Week")).toStrictEqual([
+      ["Week of 18 Dec", "88"],
+      ["Week of 11 Dec", "0"],
+      ["Week of 4 Dec", "0"],
+      ["Week of 27 Nov", "15"],
+    ]);
+    expect(page.each("text", "tick")).toStrictEqual(["27 Nov", "4 Dec", "11 Dec", "18 Dec"]);
+    expect(page.rows("Country").slice(-2)).toStrictEqual([
+      ["A1", "2 2%"],
+      ["Tor network", "1 1%"],
+    ]);
+  });
+
   test("text in the chart stays inside it", async () => {
     const page = await (await Page.open(`/links/${await sample()}`)).follow("28 days");
     const anchors = page.attribute("text", "text-anchor");
@@ -759,6 +777,8 @@ describe("sources and settings", () => {
       ["random_length", "9", "9"],
       ["statistics", ["basic"], "basic"],
       ["plan", "Free", "free"],
+      ["language", "English", "en"],
+      ["language", "Automatic, from your browser", "auto"],
     ] as const) {
       page = await page.press("Save settings", { [key]: typeof shown === "string" ? shown : [...shown] });
       expect(page.message()).toBe("Settings saved.");
@@ -774,6 +794,52 @@ describe("sources and settings", () => {
     expect(page.text).toContain("counted up to about 80,000 requests a day, and all links stop at 100,000");
     expect(page.attribute("meter", "value")).toStrictEqual(["4350"]);
     expect((await page.press("Save settings", { plan: "Workers Paid" })).text).not.toContain("all links stop");
+  });
+});
+
+describe("the language", () => {
+  const chinese = { headers: { "accept-language": "zh-TW,zh;q=0.9,en;q=0.8" } };
+
+  test("is the browser's until the owner chooses one, and changes no address and no saved value", async () => {
+    const link = await create("arch");
+    const statistics = `/links/${link.id}?unit=Week`;
+    const automatic = await Page.open(statistics, chinese);
+    expect(automatic.attribute("html", "lang")).toStrictEqual(["zh-TW"]);
+    expect((await Page.open(statistics)).attribute("html", "lang")).toStrictEqual(["en"]);
+
+    const settings = await Page.open("/settings");
+    const saved = await settings.press("Save settings", { language: "正體中文" });
+    expect(saved.message()).toBe("設定已儲存。");
+    const chosen = await Page.open(statistics);
+    expect(chosen.text).toBe(automatic.text);
+    const same = await chosen.press("儲存變更");
+    expect(same.message()).toBe("變更已儲存。");
+    for (const value of ["name", "url", "note", "state", "pass"] as const)
+      expect((await row(link.id))[value]).toBe(link[value]);
+
+    await (await Page.open("/settings")).press("儲存設定", { language: "English" });
+    const english = await Page.open(statistics, chinese);
+    expect(english.attribute("html", "lang")).toStrictEqual(["en"]);
+    // Everything a link or a form sends is the same in both languages, apart from IDs that are new on every page.
+    for (const [tag, name] of [
+      ["a", "href"],
+      ["button", "value"],
+      ["option", "value"],
+    ] as const) {
+      const all = (page: Page) => page.attribute(tag, name).map((value) => value.replace(/change=[-\w]+/, ""));
+      expect(all(english), tag).toStrictEqual(all(chosen));
+    }
+  });
+
+  test("of a page without a login is the browser's", async () => {
+    await (await Page.open("/settings")).press("Save settings", { language: "English" });
+    const refused = await send(new Request(`${ADMIN}/`, chinese));
+    expect([refused.status, await refused.text()]).toStrictEqual([403, expect.stringContaining('<html lang="zh-TW">')]);
+  });
+
+  test("is still known when the database is broken", async () => {
+    const broken = await adminGet("/", { ...chinese, db: withFault(env.DB, "fails") });
+    expect([broken.status, await broken.text()]).toStrictEqual([500, expect.stringContaining("發生錯誤")]);
   });
 });
 

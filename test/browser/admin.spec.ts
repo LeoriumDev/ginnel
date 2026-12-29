@@ -481,3 +481,64 @@ test("pages for visitors", async ({ page, javaScriptEnabled }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("This link does not exist");
   await check(page, javaScriptEnabled);
 });
+
+test.describe("in Chinese", () => {
+  test.use({ locale: "zh-TW" });
+
+  test("every page fits, and the script speaks the language of the page", async ({
+    page,
+    context,
+    javaScriptEnabled,
+  }) => {
+    const name = unique();
+    await page.goto("/");
+    await page.getByRole("button", { name: "新增連結" }).first().click();
+    await check(page, javaScriptEnabled);
+    await page.getByLabel("要前往哪個網址？").fill("https://example.com/");
+    await page.getByRole("form", { name: "新增連結" }).getByLabel("名稱").fill(name);
+    await page.getByRole("button", { name: "建立連結" }).click();
+    await expect(page.getByRole("status")).toContainText("連結已建立。");
+    const link = page.url();
+    const phone = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148";
+    await page.request.get(`http://go.localhost:${new URL(link).port}/${name}`, {
+      maxRedirects: 0,
+      headers: { "user-agent": phone },
+    });
+    await expect(async () => {
+      await page.goto(link);
+      await expect(page.locator(".total")).toHaveText("1 次點擊", { timeout: 500 });
+    }).toPass({ timeout: 10_000 });
+    await check(page, javaScriptEnabled);
+
+    if (javaScriptEnabled) {
+      const copy = page.getByRole("button", { name: "複製短網址" });
+      await page.evaluate(() => {
+        navigator.clipboard.writeText = () => Promise.resolve();
+      });
+      await copy.click();
+      await expect(page.getByRole("button", { name: "已複製" })).toHaveClass(/copied/);
+      await expect(copy).toHaveText("複製");
+      await expect(copy).not.toHaveClass(/copied/);
+
+      await context.addCookies([{ name: "login", value: "ended", url: link }]);
+      await page.getByRole("button", { name: "儲存變更" }).click();
+      await expect(page.getByRole("alert")).toHaveText(/^登入已過期.*請在新分頁重新登入，再回到這裡按一次按鈕。$/);
+      await check(page, javaScriptEnabled);
+      await context.clearCookies({ name: "login" });
+      await expect.poll(() => problems.some((problem) => problem.includes("form-action"))).toBe(true);
+      problems = problems.filter((problem) => !problem.includes("form-action"));
+    }
+
+    await page.goto(`/?text=${name}`);
+    await check(page, javaScriptEnabled);
+    await page.getByLabel(`選取 ${name}`).check();
+    await page.getByLabel("選取的連結").selectOption("放進分類");
+    await page.getByRole("button", { name: "繼續" }).click();
+    await expect(page.getByRole("button", { name: "儲存分類" })).toBeVisible();
+    await check(page, javaScriptEnabled);
+    for (const address of ["/sources", "/settings", "/nothing-here"]) {
+      await page.goto(address);
+      await check(page, javaScriptEnabled);
+    }
+  });
+});
