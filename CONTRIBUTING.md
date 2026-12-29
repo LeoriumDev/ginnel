@@ -38,6 +38,13 @@ The browser tests use the Chrome on your computer.
 
 After changing `wrangler.example.jsonc`, run `npx wrangler types --config=wrangler.example.jsonc`.
 
+## Releasing a version
+
+1. `README.md` with its pictures, everything in `docs/`, `ROADMAP.md` and `CHANGELOG.md` describe the new version.
+2. Someone who did not write the change has tried to break it, and all checks pass.
+3. Save an example of the new version in `test/compatibility/`, as described above.
+4. Set the version in `package.json` and `package-lock.json`, and the date in the changelog. Merge, then tag that commit.
+
 ## AI-written code
 
 Allowed. You are responsible for it: you have read it, you can explain it, and you ran the checks yourself. Say in the pull request that you used AI. Pull requests whose author cannot answer questions about them are closed.

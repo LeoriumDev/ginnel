@@ -19,7 +19,7 @@ What each version contains, what it must pass, and what we promise not to break.
 **Project files**
 
 - `LICENSE` (MIT). The packages are not part of the repository; a check refuses licenses that do not fit
-- `README.md`: what it does, a screenshot, "early version", manual setup, known limits
+- `README.md`: what it does, pictures, how to install it. The known limits are in `docs/limits.md`
 - `COMPATIBILITY.md`, `ROADMAP.md`, and `CHANGELOG.md` in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) form
 - `SECURITY.md` with private reporting: first answer within 14 days
 - `CONTRIBUTING.md`: how to run it, the checks, when to open an issue first, the rules for AI-written code, and that every new feature needs tests

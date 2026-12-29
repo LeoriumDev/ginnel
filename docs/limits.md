@@ -1,0 +1,31 @@
+# Limits and costs
+
+Ginnel runs on Cloudflare's free plan. This page lists what that plan allows, and what Ginnel cannot do.
+
+## Cloudflare's daily limits
+
+The free plan sets these limits for your **whole Cloudflare account**, not only for Ginnel. They start again at midnight UTC.
+
+| Per day | Free plan | What uses it |
+|---|---|---|
+| Requests | 100,000 | Every opened link and every admin page |
+| Database rows read | 5 million | Mostly the statistics and the list of links on the admin page |
+| Database rows written | 100,000 | One per counted click, about 8 per new link |
+
+**When one of them is used up, all links stop until midnight UTC.** To keep that from happening:
+
+- The admin page estimates Ginnel's own requests and warns at half of the limit.
+- From about 80,000 requests a day, clicks are no longer counted, so that counting does not stop the links.
+
+The [Workers Paid plan](https://developers.cloudflare.com/workers/platform/pricing/) has no daily limits. If you have it, choose it under **Settings** on the admin page.
+
+## Known limits
+
+| Limit | Why |
+|---|---|
+| Links stop when Cloudflare's database is unavailable. Visitors then see "Try again in a moment" | A second copy could show old addresses, or bring back a blocked link |
+| On the free plan, an admin page can rarely show Cloudflare's error 1102 | The plan allows 10 ms of computing per request. A redirect needs about 2 ms, but an admin page sometimes needs more, mostly the first time it is opened. Reload the page. Links are not affected |
+| A backup has to fit into memory: about two million click counters | A very large installation needs [Cloudflare's own export](https://developers.cloudflare.com/d1/best-practices/import-export-data/) |
+| Only clicks are counted, not visitors | Counting people needs data about each visit, which this version does not store |
+| Bots that pretend to be a person count as people | No shortener can tell them apart for certain |
+| No API, no teams, and only in English | See the [roadmap](../ROADMAP.md) |

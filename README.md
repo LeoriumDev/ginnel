@@ -1,53 +1,110 @@
-<h1 align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
-    <img src="docs/logo.svg" width="260" alt="Ginnel">
-  </picture>
-</h1>
+<div align="center">
 
-A link shortener on your own domain, running entirely in your own Cloudflare account. A ginnel is a narrow passage between houses: a short way to somewhere else.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+  <img src="docs/logo.svg" width="220" alt="Ginnel">
+</picture>
 
-> **Early version.** Links, history and backups are tested hard, but few people have used it yet. See the [known limits](#known-limits) before you print anything.
+**The link shortener that keeps your printed links working.**
 
-![The page of one link, with its clicks per day, sources, countries and QR code](docs/link-page.png)
+Your own domain, your own Cloudflare account, no server to run.
 
-## What it does
+[![Release](https://img.shields.io/github/v/release/LeoriumDev/ginnel)](https://github.com/LeoriumDev/ginnel/releases) [![Check](https://github.com/LeoriumDev/ginnel/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/LeoriumDev/ginnel/actions/workflows/check.yml) [![License: MIT](https://img.shields.io/github/license/LeoriumDev/ginnel)](LICENSE)
 
-- Short links with names you choose, such as `/arch` or `/docs/setup`, or random ones.
-- **Printed links stay yours.** A renamed link keeps its old names. A name is never given to a second link.
-- **Every change is kept**: who changed what, and when. The database itself refuses changes without a history entry.
-- QR codes as SVG and PNG. Visits through a code are counted separately.
-- Clicks per day, country, kind of device and source, without storing IP addresses, cookies or single visits. Bots and link previews are shown apart.
-- A backup command, and a restore command that checks its own result.
-- Runs on Cloudflare's free plan.
+[Install](docs/setup.md) · [Documentation](#documentation) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
 
-## What you need
+</div>
 
-- A domain on Cloudflare, and a free [Zero Trust](https://developers.cloudflare.com/cloudflare-one/) team for the login page
-- [Node.js](https://nodejs.org) 22.19 or newer
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/link-page-dark.png">
+  <img src="docs/link-page-light.png" alt="The page of one link, with its clicks per day, sources, countries and QR code">
+</picture>
 
-[docs/setup.md](docs/setup.md) takes you through the installation. To try it on your own computer first, without an account:
+Ginnel turns long addresses into short ones on a domain you own, such as `go.example.com/arch`. It shows how often each link is used, without following the people who use it. A *ginnel* is a narrow passage between houses: a short way to somewhere else.
+
+> [!NOTE]
+> Ginnel is young. Links, history and backups are tested thoroughly, but few people have used it yet. Read the [limits](docs/limits.md) before you print anything.
+
+## Why Ginnel
+
+- **A printed link never breaks.** Rename a link and its old names keep working. A name is never given to another link, not even after you delete the first one.
+- **Nothing is lost.** Every change is kept, with who made it and when. The database itself refuses a change without a history entry.
+- **Private by design.** No IP addresses, no cookies and no record of single visits. Only daily totals are stored.
+- **Free to run.** One small Worker and one D1 database, on Cloudflare's free plan.
+
+## Features
+
+**Links**
+
+- Names you choose, such as `/arch` or `/docs/setup`, or random ones
+- Collections, notes, search, and changes to many links at once
+- Import from the CSV or JSON file of another shortener, and export as CSV
+- Blocking of dangerous links, which works from the next visit
+
+**QR codes**
+
+- SVG for print and PNG for screens
+- Visits through a code are counted separately
+
+**Statistics**
+
+- Clicks by day, week or month, between any two days
+- By country, kind of device and source, such as YouTube or a newsletter
+- Bots and link previews are shown apart from people
+
+**Operation**
+
+- Guided setup that checks each step
+- Updates with one command, which makes a backup first
+- Restore with a check of its own result
+- Login through [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/), checked a second time by Ginnel
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/links-dark.png">
+  <img src="docs/links-light.png" alt="The list of links, with their collections, notes and clicks of the last 7 days">
+</picture>
+
+## Try it
+
+You need [Node.js](https://nodejs.org) 22.19 or newer. This runs on your own computer, without a Cloudflare account:
 
 ```bash
-npm ci && npm run dev
+git clone https://github.com/LeoriumDev/ginnel.git
+cd ginnel
+npm ci
+npm run dev
 ```
 
 Then open <http://admin.localhost:8787>.
 
-## Known limits
+## Install
 
-| Limit | Why |
+You need a domain on Cloudflare, and a free [Zero Trust](https://developers.cloudflare.com/cloudflare-one/) team for the login page. Cloudflare asks for a way to pay when you create the team, also for its free plan. In the same folder:
+
+```bash
+npx wrangler login
+npm run setup
+```
+
+The setup asks for your addresses, creates the database, explains the login page, and checks the result. You can stop it at any time and continue later. The [setup guide](docs/setup.md) describes every step.
+
+To update later, run `npm run update`.
+
+## Documentation
+
+| Page | What it covers |
 |---|---|
-| Links stop when Cloudflare's database is unavailable. Visitors then see "Try again in a moment" | A second copy could show old addresses, or bring back a blocked link |
-| On the free plan, **all links stop when a daily limit of your Cloudflare account is used up**, until midnight UTC: 100,000 requests, 5 million database rows read or 100,000 rows written | Cloudflare's rules, shared with everything else in the account. The admin page estimates Ginnel's own requests and warns at half. Clicks are no longer counted from about 80,000 requests, so that counting does not stop the links. The paid plan has no daily limits |
-| On the free plan, an admin page can rarely show Cloudflare's error 1102 | The plan allows 10 ms of computing per request. A redirect needs about 2 ms, but an admin page sometimes needs more, mostly the first time it is opened. Cloudflare allowed this in every test. If it happens, reload the page; links are not affected |
-| A backup has to fit into memory: about two million click counters | A very large installation needs [Cloudflare's own export](https://developers.cloudflare.com/d1/best-practices/import-export-data/) |
-| Visitors are not counted, only clicks | Counting people needs data about each visit, which this version does not store |
-| Bots that pretend to be a person count as people | No shortener can tell them apart for certain |
-| No API, no teams, English only | See the [roadmap](ROADMAP.md) |
+| [Setup](docs/setup.md) | Install, bring your links along, update, remove |
+| [Limits and costs](docs/limits.md) | What the free plan allows, and what Ginnel cannot do |
+| [When something goes wrong](docs/runbook.md) | Links that do not work, going back to an old version, restoring a backup |
+| [How it works](docs/design.md) | The design, its promises, and how each one is tested |
+| [Compatibility](COMPATIBILITY.md) | What a new version may and may not change |
+| [Features](FEATURES.md) and [roadmap](ROADMAP.md) | What is planned, and in which order |
 
-## More
+## Contributing
 
-[Setup](docs/setup.md) · [When something goes wrong](docs/runbook.md) · [How it works](docs/design.md) · [Compatibility](COMPATIBILITY.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+Bug reports and small fixes are welcome. For a new feature, please [open an issue](https://github.com/LeoriumDev/ginnel/issues) first. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run the checks. Please report security problems [privately](SECURITY.md).
 
-MIT license.
+## License
+
+[MIT](LICENSE)
