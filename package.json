@@ -34,7 +34,7 @@
   },
   "dependencies": {
     "hono": "5.0.5",
-    "isbot": "5.2.6",
+    "isbot": "5.2.7",
     "jose": "6.3.1",
     "qr": "0.7.2",
     "zod": "4.6.7"
@@ -48,13 +48,13 @@
     "@types/node": "26.6.12",
     "fast-check": "5.0.1",
     "jsqr": "1.4.0",
-    "knip": "6.57.0",
+    "knip": "6.58.0",
     "oxfmt": "0.84.0",
     "oxlint": "1.99.0",
     "oxlint-tsgolint": "7.1.2000",
     "typescript": "7.1.2",
     "vitest": "5.1.2",
-    "wrangler": "4.176.2",
+    "wrangler": "4.177.0",
     "zxing-wasm": "3.1.9"
   },
   "overrides": {
